@@ -150,9 +150,13 @@ class Voz:
         p = Path(os.path.expandvars(nombre))
         if p.is_absolute():
             return p if p.is_file() else None
-        for base in (self.config.rutas.datos / carpeta, self.config.rutas.programa / carpeta, self.config.rutas.modelos):
-            if (base / nombre).is_file():
-                return base / nombre
+        candidatos = [nombre]
+        if carpeta == "whisper" and nombre == "ggml-small.bin":
+            candidatos.extend(["ggml-base.bin", "ggml-tiny.bin"])
+        for cand in candidatos:
+            for base in (self.config.rutas.datos / carpeta, self.config.rutas.programa / carpeta, self.config.rutas.modelos):
+                if (base / cand).is_file():
+                    return base / cand
         return None
 
     def capacidades(self) -> dict:

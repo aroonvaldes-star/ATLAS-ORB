@@ -24,7 +24,8 @@ def test_pasa_al_modelo(texto):
 
 def test_quitar_activacion():
     assert quitar_activacion("Oye ATLAS, ¿qué hora es?") == "¿qué hora es?"
-    assert quitar_activacion("@@ATLASTA@@") == "@@ATLASTA@@"
+    assert quitar_activacion("novata") == "novata"
+    assert quitar_activacion("atlasia") == "atlasia"
 
 
 def test_para_hablar():
