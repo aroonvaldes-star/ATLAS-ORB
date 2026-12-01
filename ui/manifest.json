@@ -1,7 +1,7 @@
 {
-  "name": "NOVA",
-  "short_name": "NOVA",
-  "description": "Tu asistente NOVA, conectada directo a tu PC.",
+  "name": "ATLAS",
+  "short_name": "ATLAS",
+  "description": "Tu asistente ATLAS, conectada directo a tu PC.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#05070f",

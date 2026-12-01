@@ -1,17 +1,17 @@
-// Envoltorio de escritorio de NOVA.
+// Envoltorio de escritorio de ATLAS.
 //
 // Abre una ventana transparente, sin marco y siempre encima, del tamaño de la
 // pantalla, donde vive el orbe. La ventana deja pasar los clics al escritorio
 // salvo sobre las zonas que la interfaz reporta (la barra de texto y las
 // tarjetas). También:
-//   * arranca el núcleo de NOVA (Python) si no está corriendo y lo cierra al salir
+//   * arranca el núcleo de ATLAS (Python) si no está corriendo y lo cierra al salir
 //   * manda la posición del cursor al orbe para que se aparte
 //   * abre una barra aparte (ventana normal, que sí recibe el teclado) para escribirle:
 //     con clic en el orbe, con Ctrl+Alt+A o desde la bandeja
 //   * registra los atajos globales: Ctrl+Alt+A (escribir), Ctrl+Alt+Espacio (hablar) y
 //     Alt Gr+Q o Ctrl+Shift+Q (esconder el orbe en la bandeja o volver a sacarlo)
 //   * pone el icono en la bandeja del sistema
-//   * deja lo que falle en %LOCALAPPDATA%\NOVA\estado\escritorio.log
+//   * deja lo que falle en %LOCALAPPDATA%\ATLAS\estado\escritorio.log
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -37,7 +37,7 @@ struct Nucleo(Mutex<Option<Child>>);
 /// Anota en estado\escritorio.log (la app no tiene consola donde verlo).
 fn anotar(texto: &str) {
     let Ok(local) = std::env::var("LOCALAPPDATA") else { return };
-    let dir = PathBuf::from(local).join("NOVA").join("estado");
+    let dir = PathBuf::from(local).join("ATLAS").join("estado");
     let _ = std::fs::create_dir_all(&dir);
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("escritorio.log")) {
         let segundos = std::time::SystemTime::now()
@@ -138,18 +138,18 @@ fn nucleo_responde() -> bool {
     TcpStream::connect_timeout(&dir, Duration::from_millis(300)).is_ok()
 }
 
-/// Busca cómo arrancar el núcleo: variable NOVA_NUCLEO, el ejecutable empaquetado
-/// junto a esta app, o `python -m nova` desde la carpeta del proyecto (desarrollo).
+/// Busca cómo arrancar el núcleo: variable ATLAS_NUCLEO, el ejecutable empaquetado
+/// junto a esta app, o `python -m atlas` desde la carpeta del proyecto (desarrollo).
 fn comando_nucleo() -> Command {
     let argumentos = ["servidor", "--puerto", &PUERTO.to_string()].map(String::from);
-    if let Ok(ruta) = std::env::var("NOVA_NUCLEO") {
+    if let Ok(ruta) = std::env::var("ATLAS_NUCLEO") {
         let mut c = Command::new(ruta);
         c.args(&argumentos);
         return c;
     }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            for nombre in ["nova-nucleo.exe", "nucleo/nova-nucleo.exe", "nova-nucleo"] {
+            for nombre in ["atlas-nucleo.exe", "nucleo/atlas-nucleo.exe", "atlas-nucleo"] {
                 let candidato = dir.join(nombre);
                 if candidato.is_file() {
                     let mut c = Command::new(candidato);
@@ -161,19 +161,19 @@ fn comando_nucleo() -> Command {
     }
     // El entorno que crea instalar.bat
     if let Ok(local) = std::env::var("LOCALAPPDATA") {
-        let pyw = PathBuf::from(local).join("NOVA").join("venv").join("Scripts").join("pythonw.exe");
+        let pyw = PathBuf::from(local).join("ATLAS").join("venv").join("Scripts").join("pythonw.exe");
         if pyw.is_file() {
             let mut c = Command::new(pyw);
-            c.arg("-m").arg("nova").args(&argumentos);
+            c.arg("-m").arg("atlas").args(&argumentos);
             return c;
         }
     }
-    let raiz = std::env::var("NOVA_RAIZ")
+    let raiz = std::env::var("ATLAS_RAIZ")
         .map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join(".."));
     let python = if cfg!(windows) { "pythonw" } else { "python3" };
     let mut c = Command::new(python);
-    c.arg("-m").arg("nova").args(&argumentos).current_dir(raiz);
+    c.arg("-m").arg("atlas").args(&argumentos).current_dir(raiz);
     c
 }
 
@@ -194,7 +194,7 @@ fn arrancar_nucleo(app: &AppHandle) {
                 *n = Some(hijo);
             }
         }
-        Err(e) => anotar(&format!("No se pudo arrancar el núcleo de NOVA: {e}")),
+        Err(e) => anotar(&format!("No se pudo arrancar el núcleo de ATLAS: {e}")),
     }
     let limite = Instant::now() + Duration::from_secs(40);
     while Instant::now() < limite && !nucleo_responde() {
@@ -214,7 +214,7 @@ fn detener_nucleo(app: &AppHandle) {
 fn crear_ventana(app: &AppHandle) -> tauri::Result<()> {
     let url = format!("http://127.0.0.1:{PUERTO}/").parse().expect("URL válida");
     let ventana = WebviewWindowBuilder::new(app, "orbe", WebviewUrl::External(url))
-        .title("NOVA")
+        .title("ATLAS")
         .transparent(true)
         .decorations(false)
         .always_on_top(true)
@@ -234,7 +234,7 @@ fn crear_ventana(app: &AppHandle) -> tauri::Result<()> {
     // La barra para escribirle: una ventana normal (recibe teclado y clics), abajo al centro.
     let url_barra = format!("http://127.0.0.1:{PUERTO}/?barra=1").parse().expect("URL válida");
     let barra = WebviewWindowBuilder::new(app, "barra", WebviewUrl::External(url_barra))
-        .title("Escríbele a NOVA")
+        .title("Escríbele a ATLAS")
         // Ventana normal (no transparente): así recibe bien el touchpad y la rueda en Windows.
         .transparent(false)
         .background_color(tauri::window::Color(8, 12, 26, 255))
@@ -292,7 +292,7 @@ fn main() {
     let abrir = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyA);
     let hablar = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::Space);
     // Alt Gr + Q (= Ctrl+Alt+Q) lo pidió Aroon sabiendo que en el teclado latinoamericano es la @:
-    // mientras NOVA esté abierta no se puede escribir @. Ctrl+Shift+Q queda de respaldo.
+    // mientras ATLAS esté abierta no se puede escribir @. Ctrl+Shift+Q queda de respaldo.
     let esconder = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyQ);
     let esconder2 = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyQ);
 
@@ -319,10 +319,10 @@ fn main() {
             let handle = app.handle().clone();
             arrancar_nucleo(&handle);
             if !nucleo_responde() {
-                anotar("El núcleo de NOVA no respondió en 40 s; el orbe se quedará vacío.");
+                anotar("El núcleo de ATLAS no respondió en 40 s; el orbe se quedará vacío.");
             }
             crear_ventana(&handle)?;
-            anotar("NOVA de escritorio abierta.");
+            anotar("ATLAS de escritorio abierta.");
 
             if let Err(e) = app.global_shortcut().register(abrir) {
                 anotar(&format!("No pude registrar Ctrl+Alt+A (¿otra app lo usa?): {e}"));
@@ -341,7 +341,7 @@ fn main() {
             let mostrar = MenuItem::with_id(app, "mostrar", "Esconder o sacar el orbe (Alt Gr+Q)", true, None::<&str>)?;
             let salir = MenuItem::with_id(app, "salir", "Salir", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&escribir, &mostrar, &salir])?;
-            let mut bandeja = TrayIconBuilder::with_id("nova").tooltip("NOVA").menu(&menu);
+            let mut bandeja = TrayIconBuilder::with_id("atlas").tooltip("ATLAS").menu(&menu);
             if let Some(icono) = app.default_window_icon() {
                 bandeja = bandeja.icon(icono.clone());
             }
@@ -363,7 +363,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("no se pudo iniciar NOVA");
+        .expect("no se pudo iniciar ATLAS");
 
     app.run(|app, evento| {
         if let RunEvent::Exit = evento {

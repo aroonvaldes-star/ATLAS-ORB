@@ -1,7 +1,7 @@
 [package]
-name = "nova-escritorio"
+name = "atlas-escritorio"
 version = "1.4.0"
-description = "Envoltorio de escritorio de NOVA: el orbe flotante, la bandeja y los atajos globales"
+description = "Envoltorio de escritorio de ATLAS: el orbe flotante, la bandeja y los atajos globales"
 edition = "2021"
 
 [build-dependencies]

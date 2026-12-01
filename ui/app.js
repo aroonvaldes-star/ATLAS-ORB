@@ -1,14 +1,14 @@
-// Interfaz de NOVA: conecta el orbe con el núcleo (eventos, mensajes, voz,
+// Interfaz de ATLAS: conecta el orbe con el núcleo (eventos, mensajes, voz,
 // confirmaciones). Funciona en tres modos:
 //   escritorio  dentro de Tauri: ventana transparente a pantalla completa que
 //               deja pasar los clics salvo sobre el orbe y la conversación
 //   barra       dentro de Tauri: la ventanita aparte donde le escribes
-//   navegador   la ventana de NOVA: el orbe flota junto a la conversación
+//   navegador   la ventana de ATLAS: el orbe flota junto a la conversación
 //   celular     conectado a tu PC por la red de tu casa
 
 import { Orbe } from './orbe.js';
 
-const TOKEN = document.querySelector('meta[name="nova-token"]').content;
+const TOKEN = document.querySelector('meta[name="atlas-token"]').content;
 const TAURI = window.__TAURI__;
 const CELULAR = document.body.classList.contains('celular');
 const BARRA = TAURI && new URLSearchParams(location.search).has('barra');
@@ -19,14 +19,14 @@ if (MODO === 'navegador' || MODO === 'barra') document.body.classList.add(MODO);
 const $ = (s) => document.querySelector(s);
 const entrada = $('#entrada'), campo = $('#texto');
 const orbe = new Orbe($('#orbe'), { libre: MODO !== 'celular' });
-if (MODO !== 'escritorio') campo.placeholder = MODO === 'barra' ? 'Escríbele a NOVA… (↑↓ mueven la plática · Esc cierra)' : 'Escríbele a NOVA…';
+if (MODO !== 'escritorio') campo.placeholder = MODO === 'barra' ? 'Escríbele a ATLAS… (↑↓ mueven la plática · Esc cierra)' : 'Escríbele a ATLAS…';
 
 let tokenCelular = null;
-try { tokenCelular = localStorage.getItem('nova-dispositivo'); } catch { /* sin almacenamiento */ }
+try { tokenCelular = localStorage.getItem('atlas-dispositivo'); } catch { /* sin almacenamiento */ }
 
 function cabeceras(extra = {}) {
-  const h = { 'X-Nova-Token': TOKEN, ...extra };
-  if (CELULAR && tokenCelular) h['X-Nova-Dispositivo'] = tokenCelular;
+  const h = { 'X-Atlas-Token': TOKEN, ...extra };
+  if (CELULAR && tokenCelular) h['X-Atlas-Dispositivo'] = tokenCelular;
   return h;
 }
 
@@ -63,11 +63,11 @@ function markdown(t) {
 }
 
 // ------------------------------------------------------------ conversación
-// Todo lo que NOVA y tú se dicen aparece junto al orbe, en el mismo espacio:
+// Todo lo que ATLAS y tú se dicen aparece junto al orbe, en el mismo espacio:
 // sin recuadros, con lo viejo desvaneciéndose hacia arriba.
 
 const conversacion = $('#conversacion');
-let enCurso = null;      // el mensaje de NOVA que se está escribiendo
+let enCurso = null;      // el mensaje de ATLAS que se está escribiendo
 let textoEnCurso = '';
 let estado = null;       // la línea de "buscando…", "mirando tu pantalla…"
 let ultimoDia = '';
@@ -118,7 +118,7 @@ function mensaje(quien, texto, { fecha = Date.now() / 1000, html = null } = {}) 
   const nodo = document.createElement('div');
   nodo.className = `msg ${quien}`;
   if (html !== null) nodo.innerHTML = html;
-  else if (quien === 'nova') nodo.innerHTML = markdown(texto);
+  else if (quien === 'atlas') nodo.innerHTML = markdown(texto);
   else nodo.textContent = texto;
   conversacion.append(nodo);
   document.body.classList.add('conversando');
@@ -145,7 +145,7 @@ function quitarEstado() {
 function escribiendo(t) {
   if (!enCurso) {
     quitarEstado();
-    enCurso = mensaje('nova', '');
+    enCurso = mensaje('atlas', '');
     enCurso.classList.add('escribiendo');
   }
   textoEnCurso += t;
@@ -155,7 +155,7 @@ function escribiendo(t) {
 
 function terminarMensaje(texto) {
   quitarEstado();
-  if (!enCurso) enCurso = mensaje('nova', '');
+  if (!enCurso) enCurso = mensaje('atlas', '');
   enCurso.classList.remove('escribiendo');
   enCurso.innerHTML = markdown(texto);
   enCurso = null;
@@ -200,7 +200,7 @@ async function cargarConversacion() {
   try {
     const r = await api('/api/conversacion');
     if (!r.ok) return;
-    for (const m of await r.json()) mensaje(m.rol === 'usuario' ? 'tu' : 'nova', m.texto, { fecha: m.fecha });
+    for (const m of await r.json()) mensaje(m.rol === 'usuario' ? 'tu' : 'atlas', m.texto, { fecha: m.fecha });
     alFondo(true);
   } catch { /* sin núcleo todavía */ }
 }
@@ -260,7 +260,7 @@ function alEvento(e) {
       if (e.hablar && e.voz) hablar(e.voz);
       break;
     case 'platica':
-      mensaje('nova', e.texto);
+      mensaje('atlas', e.texto);
       break;
     case 'aprendi':
       mensaje('sistema', 'Lo recordaré' + (e.recuerdos?.length ? ': ' + e.recuerdos.map((r) => r.texto || r).join('; ') : '.'));
@@ -588,10 +588,10 @@ if (MODO === 'escritorio') {
   $('#halo').hidden = false;
   toque.addEventListener('click', () => invoke('abrir_barra').catch(() => {}));
   toque.addEventListener('mouseenter', () => despertar());  // al pasar sobre el orbe, la plática vuelve y se puede desplazar
-  if (!localStorageSeguro('nova-pista-escritorio')) {
+  if (!localStorageSeguro('atlas-pista-escritorio')) {
     mensaje('sistema', 'Dame clic para escribirme, o usa Ctrl+Alt+A. Para hablarme, mantén Ctrl+Alt+Espacio.');
     despertar();
-    localStorageSeguro('nova-pista-escritorio', '1');
+    localStorageSeguro('atlas-pista-escritorio', '1');
   }
   // Le dice al envoltorio qué zonas reciben clics; el resto deja pasar el ratón al escritorio.
   setInterval(() => {
@@ -618,7 +618,7 @@ if (MODO === 'escritorio') {
 
 function mostrarEmparejar() {
   if (document.querySelector('.emparejar')) return;
-  const nodo = mensaje('nova', '', { html: `
+  const nodo = mensaje('atlas', '', { html: `
     <p>Para hablar conmigo desde aquí, en tu PC escríbeme <b>«conecta mi celular»</b>. Te daré un código de 6 cifras.</p>
     <p><input class="codigo-emparejar" inputmode="numeric" maxlength="6" placeholder="000000" aria-label="Código"></p>
     <p><button class="boton boton-emparejar">Conectar</button></p>` });
@@ -626,13 +626,13 @@ function mostrarEmparejar() {
   nodo.querySelector('.boton-emparejar').onclick = async () => {
     const codigo = nodo.querySelector('.codigo-emparejar').value.trim();
     const r = await fetch('/api/emparejar', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Nova-Token': TOKEN },
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Atlas-Token': TOKEN },
       body: JSON.stringify({ codigo, nombre: navigator.userAgent.slice(0, 80) }),
     });
     const d = await r.json();
     if (!r.ok) { nodo.querySelector('p').textContent = d.error || 'Código incorrecto.'; return; }
     tokenCelular = d.dispositivo;
-    try { localStorage.setItem('nova-dispositivo', tokenCelular); } catch { /* sin almacenamiento */ }
+    try { localStorage.setItem('atlas-dispositivo', tokenCelular); } catch { /* sin almacenamiento */ }
     nodo.remove();
     iniciar();
   };

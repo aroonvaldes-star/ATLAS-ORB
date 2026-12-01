@@ -3,9 +3,9 @@ import socket
 
 import pytest
 
-from nova import politica as p
-from nova.confirmaciones import FALLOS_MAX, Confirmaciones
-from nova.internet import URLNoPermitida, _revisar_par
+from atlas import politica as p
+from atlas.confirmaciones import FALLOS_MAX, Confirmaciones
+from atlas.internet import URLNoPermitida, _revisar_par
 
 
 @pytest.mark.parametrize("ruta", [
@@ -19,7 +19,7 @@ def test_ruta_windows_sin_puntos_ni_nombres_cortos(ruta):
 
 
 def test_ruta_windows_normal_sigue_permitida():
-    assert p.revisar_ruta_texto(r"D:\Proyectos\nova~notas.txt", windows=True, usuario="yo").ok
+    assert p.revisar_ruta_texto(r"D:\Proyectos\atlas~notas.txt", windows=True, usuario="yo").ok
 
 
 @pytest.mark.parametrize("nombre", ["x.reg", "x.url", "x.psm1", "x.cpl", "x.jar", "desktop.ini", "x.chm"])

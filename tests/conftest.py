@@ -5,11 +5,11 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-os.environ.setdefault("NOVA_PERMITIR_ROOT", "1")
+os.environ.setdefault("ATLAS_PERMITIR_ROOT", "1")
 
 
 def pytest_configure(config):
-    # En Windows las carpetas temporales viven en AppData, que NOVA protege a propósito:
+    # En Windows las carpetas temporales viven en AppData, que ATLAS protege a propósito:
     # las pruebas usan una carpeta junto al proyecto, como cualquier carpeta tuya.
     if sys.platform == "win32" and not config.option.basetemp:
         config.option.basetemp = str(Path(__file__).resolve().parent.parent / "pruebas-tmp")
@@ -17,9 +17,9 @@ def pytest_configure(config):
 
 @pytest.fixture
 def config(tmp_path, monkeypatch):
-    monkeypatch.setenv("NOVA_HOME", str(tmp_path / "nova"))
-    monkeypatch.setenv("NOVA_MOTOR", "simulado")
-    from nova.config import cargar
+    monkeypatch.setenv("ATLAS_HOME", str(tmp_path / "atlas"))
+    monkeypatch.setenv("ATLAS_MOTOR", "simulado")
+    from atlas.config import cargar
 
     c = cargar()
     c.rutas.crear()
@@ -30,7 +30,7 @@ class InternetFalso:
     """Internet sin red: devuelve resultados fijos y registra lo que se pidió."""
 
     def __init__(self, activo=True):
-        from nova.internet import Resultado
+        from atlas.internet import Resultado
 
         self._Resultado = Resultado
         self.activo = activo
@@ -55,14 +55,14 @@ def internet_falso():
 
 
 @pytest.fixture
-def crear_nova(config, internet_falso):
-    from nova.motor import MotorSimulado
-    from nova.nucleo import Nova
+def crear_atlas(config, internet_falso):
+    from atlas.motor import MotorSimulado
+    from atlas.nucleo import Atlas
 
     creadas = []
 
     def fabrica(guion=None, internet=internet_falso):
-        n = Nova(config, motor=MotorSimulado(guion), internet=internet)
+        n = Atlas(config, motor=MotorSimulado(guion), internet=internet)
         creadas.append(n)
         return n
 

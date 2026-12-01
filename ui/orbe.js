@@ -1,4 +1,4 @@
-// El orbe de NOVA: una red holográfica de nodos y conexiones con anillos
+// El orbe de ATLAS: una red holográfica de nodos y conexiones con anillos
 // orbitales, que flota libre por el escritorio y se aparta del cursor.
 //
 // Estados: reposo (azul tenue), activa (azul brillante), procesando (dorado),

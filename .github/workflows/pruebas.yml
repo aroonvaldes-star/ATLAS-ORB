@@ -1,4 +1,4 @@
-# Prueba NOVA en Windows de verdad: las pruebas de Python y que los scripts de PowerShell se lean bien.
+# Prueba ATLAS en Windows de verdad: las pruebas de Python y que los scripts de PowerShell se lean bien.
 name: Pruebas en Windows
 
 on:
@@ -31,7 +31,7 @@ jobs:
         shell: powershell
         run: |
           . .\escritorio.ps1
-          $datos = Join-Path $env:RUNNER_TEMP 'NOVA'
+          $datos = Join-Path $env:RUNNER_TEMP 'ATLAS'
           New-Item -ItemType Directory -Force $datos | Out-Null
           $exe = Obtener-Escritorio (Get-Location).Path $datos
           Write-Host "Orbe de escritorio: $exe"
@@ -62,17 +62,17 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: |
-            ~\AppData\Local\NOVA\node
-            ~\AppData\Local\NOVA\omniroute
+            ~\AppData\Local\ATLAS\node
+            ~\AppData\Local\ATLAS\omniroute
           key: omniroute-3.8.52
           restore-keys: omniroute-
       - name: Instalar OmniRoute con omniroute.ps1
         id: instalar
         shell: powershell
         run: |
-          New-Item -ItemType Directory -Force "$env:APPDATA\NOVA" | Out-Null
+          New-Item -ItemType Directory -Force "$env:APPDATA\ATLAS" | Out-Null
           '{"cerebro_endpoint":"https://api.groq.com/openai/v1","cerebro_clave":"gsk_prueba_falsa_0123456789abcdef","cerebro_auto":false,"internet":true}' |
-            Set-Content -Encoding ascii "$env:APPDATA\NOVA\config.json"
+            Set-Content -Encoding ascii "$env:APPDATA\ATLAS\config.json"
           # En otro proceso con limite de tiempo: si se cuelga, igual se ve en que paso iba.
           $p = Start-Process powershell -ArgumentList '-NoProfile -ExecutionPolicy Bypass -Command "try { & .\omniroute.ps1 -SinPreguntas *>&1 | Out-File -Encoding utf8 salida.txt } catch { (''ERROR: '' + $_.Exception.Message) | Out-File -Append -Encoding utf8 salida.txt }"' -PassThru -NoNewWindow
           $termino = $p.WaitForExit(3000 * 1000)
@@ -81,7 +81,7 @@ jobs:
             $lineas = @(Get-Content salida.txt | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() })
             for ($i = 0; $i -lt $lineas.Count; $i += 12) { Write-Host "::notice::$(($lineas[$i..([Math]::Min($i + 11, $lineas.Count - 1))]) -join ' | ')" }
           }
-          foreach ($f in "$env:LOCALAPPDATA\NOVA\estado\omniroute.log", "$env:LOCALAPPDATA\NOVA\estado\omniroute-errores.log", "$env:LOCALAPPDATA\NOVA\estado\omniroute-npm-errores.log") {
+          foreach ($f in "$env:LOCALAPPDATA\ATLAS\estado\omniroute.log", "$env:LOCALAPPDATA\ATLAS\estado\omniroute-errores.log", "$env:LOCALAPPDATA\ATLAS\estado\omniroute-npm-errores.log") {
             if (Test-Path $f) { Write-Host "::notice::$(Split-Path $f -Leaf): $((Get-Content $f -Tail 12) -join ' | ')" }
           }
           if (-not $termino) { Write-Host '::error::omniroute.ps1 no termino en 50 minutos'; Get-Process node, npm -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "::error::sigue vivo: $($_.Name) $($_.Id)" }; exit 1 }
@@ -92,19 +92,19 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: |
-            ~\AppData\Local\NOVA\node
-            ~\AppData\Local\NOVA\omniroute
+            ~\AppData\Local\ATLAS\node
+            ~\AppData\Local\ATLAS\omniroute
           key: omniroute-3.8.52
-      - name: Revisar que quede seguro y conectado a NOVA
+      - name: Revisar que quede seguro y conectado a ATLAS
         shell: powershell
         run: |
           $mal = 0
           function Falla($t) { Write-Host "::error::$t"; $script:mal++ }
-          $c = Get-Content "$env:APPDATA\NOVA\config.json" -Raw | ConvertFrom-Json
+          $c = Get-Content "$env:APPDATA\ATLAS\config.json" -Raw | ConvertFrom-Json
           if ($c.cerebro_endpoint -ne 'http://127.0.0.1:20128/v1') { Falla "cerebro_endpoint quedo en $($c.cerebro_endpoint)" }
           if ($c.cerebro_api_modelo -ne 'auto') { Falla "cerebro_api_modelo quedo en $($c.cerebro_api_modelo)" }
-          if (-not (Test-Path "$env:APPDATA\NOVA\config.json.antes-omniroute")) { Falla 'No guardo la config anterior' }
-          Write-Host "::notice::NOVA tiene clave de OmniRoute: $([bool]$c.cerebro_clave)"
+          if (-not (Test-Path "$env:APPDATA\ATLAS\config.json.antes-omniroute")) { Falla 'No guardo la config anterior' }
+          Write-Host "::notice::ATLAS tiene clave de OmniRoute: $([bool]$c.cerebro_clave)"
           $escucha = Get-NetTCPConnection -LocalPort 20128 -State Listen -ErrorAction SilentlyContinue
           Write-Host "::notice::Escucha en: $(($escucha | ForEach-Object LocalAddress) -join ', ')"
           if (-not $escucha) { Falla 'OmniRoute no quedo escuchando' }
@@ -124,9 +124,9 @@ jobs:
           }
           $sin = Pedir '/v1/models' $null $null
           $con = Pedir '/v1/models' $c.cerebro_clave $null
-          Write-Host "::notice::/v1/models sin clave: $($sin.Codigo); con la clave de NOVA: $($con.Codigo)"
-          if ($c.cerebro_clave -and $sin.Codigo -eq 200) { Falla 'OmniRoute contesta sin clave aunque NOVA tiene una' }
-          if ($c.cerebro_clave -and $con.Codigo -ne 200) { Falla "Con la clave de NOVA /v1/models dio $($con.Codigo): $($con.Texto.Substring(0, [Math]::Min(200, $con.Texto.Length)))" }
+          Write-Host "::notice::/v1/models sin clave: $($sin.Codigo); con la clave de ATLAS: $($con.Codigo)"
+          if ($c.cerebro_clave -and $sin.Codigo -eq 200) { Falla 'OmniRoute contesta sin clave aunque ATLAS tiene una' }
+          if ($c.cerebro_clave -and $con.Codigo -ne 200) { Falla "Con la clave de ATLAS /v1/models dio $($con.Codigo): $($con.Texto.Substring(0, [Math]::Min(200, $con.Texto.Length)))" }
           $chat = Pedir '/v1/chat/completions' $c.cerebro_clave '{"model":"auto","messages":[{"role":"user","content":"hola"}],"max_tokens":5}'
           $t = ($chat.Texto -replace '[\r\n]', ' ')
           Write-Host "::notice::chat auto con clave de Groq falsa: $($chat.Codigo) $($t.Substring(0, [Math]::Min(300, $t.Length)))"
@@ -134,19 +134,19 @@ jobs:
           if ($chat.Texto -notmatch 'groq') { Falla 'El modelo auto no paso la peticion a Groq' }
           if ($chat.Texto -match '(cfp|unc|ddgw|horde|aug|zc|cxa|dva|veo-free)/') { Falla 'El modelo auto uso un servicio sin clave' }
           if ($mal) { exit 1 }
-      - name: NOVA lo vuelve a prender sola
+      - name: ATLAS lo vuelve a prender sola
         shell: pwsh
         run: |
           Get-Process node -ErrorAction SilentlyContinue | Stop-Process -Force
           Start-Sleep -Seconds 3
           python -m pip install --disable-pip-version-check -q -e .
-          python -c "from nova import omniroute; from nova.config import cargar; c = cargar(); print(omniroute.arrancar(c))"
+          python -c "from atlas import omniroute; from atlas.config import cargar; c = cargar(); print(omniroute.arrancar(c))"
           for ($i = 0; $i -lt 120; $i++) { if (Get-NetTCPConnection -LocalPort 20128 -State Listen -ErrorAction SilentlyContinue) { break }; Start-Sleep 1 }
           $escucha = Get-NetTCPConnection -LocalPort 20128 -State Listen -ErrorAction SilentlyContinue
           if (-not $escucha) {
-            Get-Content "$env:LOCALAPPDATA\NOVA\estado\omniroute.log" -Tail 20 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "::error::$_" }
-            Write-Host '::error::NOVA no pudo prender OmniRoute'; exit 1
+            Get-Content "$env:LOCALAPPDATA\ATLAS\estado\omniroute.log" -Tail 20 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "::error::$_" }
+            Write-Host '::error::ATLAS no pudo prender OmniRoute'; exit 1
           }
-          Write-Host "::notice::NOVA lo prendio en $(($escucha | ForEach-Object LocalAddress) -join ', ') tras $i s"
-          python -m nova diagnostico 2>&1 | Select-String -Pattern 'OmniRoute|Cerebro|cerebro' | ForEach-Object { Write-Host "::notice::$($_.Line.Trim())" }
+          Write-Host "::notice::ATLAS lo prendio en $(($escucha | ForEach-Object LocalAddress) -join ', ') tras $i s"
+          python -m atlas diagnostico 2>&1 | Select-String -Pattern 'OmniRoute|Cerebro|cerebro' | ForEach-Object { Write-Host "::notice::$($_.Line.Trim())" }
           exit 0  # el diagnostico marca fallas por lo que no hay en esta maquina (modelo, voz)

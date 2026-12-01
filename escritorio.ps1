@@ -1,12 +1,12 @@
 # Funciones compartidas por instalar.ps1 y actualizar.ps1: el orbe de escritorio y los accesos directos.
 # Archivo solo en ASCII a proposito.
 #
-# El orbe libre (nova-escritorio.exe) lo compila GitHub y lo deja en la rama "escritorio"
-# del repositorio. Aqui se baja con git a %LOCALAPPDATA%\NOVA\escritorio.
+# El orbe libre (atlas-escritorio.exe) lo compila GitHub y lo deja en la rama "escritorio"
+# del repositorio. Aqui se baja con git a %LOCALAPPDATA%\ATLAS\escritorio.
 
 function Obtener-Escritorio($Raiz, $Datos) {
     $dir = Join-Path $Datos 'escritorio'
-    $exe = Join-Path $dir 'nova-escritorio.exe'
+    $exe = Join-Path $dir 'atlas-escritorio.exe'
     $hayExe = Test-Path $exe
     if (-not (Test-Path (Join-Path $Raiz '.git')) -or -not (Get-Command git -ErrorAction SilentlyContinue)) {
         if ($hayExe) { return $exe } else { return $null }
@@ -25,13 +25,13 @@ function Obtener-Escritorio($Raiz, $Datos) {
         if ($hayExe -and $remota -eq $local) { return $exe }
 
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
-        Get-Process -Name 'nova-escritorio' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        Get-Process -Name 'atlas-escritorio' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
         Start-Sleep -Milliseconds 500
         # El .exe se copia byte por byte: las tuberias de PowerShell 5.1 lo corromperian.
         $tmp = "$exe.nuevo"
         $psi = New-Object Diagnostics.ProcessStartInfo
         $psi.FileName = (Get-Command git).Source
-        $psi.Arguments = 'cat-file blob origin/escritorio:nova-escritorio.exe'
+        $psi.Arguments = 'cat-file blob origin/escritorio:atlas-escritorio.exe'
         $psi.WorkingDirectory = $Raiz
         $psi.UseShellExecute = $false
         $psi.RedirectStandardOutput = $true
@@ -75,14 +75,14 @@ function Crear-Accesos($Raiz, $Datos, $Exe) {
     }
 
     if ($Exe) {
-        # "NOVA": el orbe libre sobre el escritorio. "NOVA en ventana": la ventana de siempre.
+        # "ATLAS": el orbe libre sobre el escritorio. "ATLAS en ventana": la ventana de siempre.
         foreach ($d in @($programas, $escritorio)) {
-            Acceso (Join-Path $d 'NOVA.lnk') $Exe '' 'NOVA libre en tu escritorio' $(if ($d -eq $programas) { 'CTRL+ALT+N' } else { '' })
-            Acceso (Join-Path $d 'NOVA en ventana.lnk') $pyw '-m nova servidor --abrir' 'NOVA en su ventana' ''
+            Acceso (Join-Path $d 'ATLAS.lnk') $Exe '' 'ATLAS libre en tu escritorio' $(if ($d -eq $programas) { 'CTRL+ALT+N' } else { '' })
+            Acceso (Join-Path $d 'ATLAS en ventana.lnk') $pyw '-m atlas servidor --abrir' 'ATLAS en su ventana' ''
         }
     } else {
         foreach ($d in @($programas, $escritorio)) {
-            Acceso (Join-Path $d 'NOVA.lnk') $pyw '-m nova servidor --abrir' 'NOVA, tu asistente' $(if ($d -eq $programas) { 'CTRL+ALT+N' } else { '' })
+            Acceso (Join-Path $d 'ATLAS.lnk') $pyw '-m atlas servidor --abrir' 'ATLAS, tu asistente' $(if ($d -eq $programas) { 'CTRL+ALT+N' } else { '' })
         }
     }
 }

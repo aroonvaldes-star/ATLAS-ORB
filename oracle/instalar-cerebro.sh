@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Cerebro grande de NOVA en un servidor Ubuntu ARM (Oracle Cloud Always Free, Ampere A1).
+# Cerebro grande de ATLAS en un servidor Ubuntu ARM (Oracle Cloud Always Free, Ampere A1).
 #
 # Instala llama.cpp (compilación oficial para Linux ARM64), un modelo de 8B
 # (Qwen3 8B, Q4_K_M, unos 5 GB) y Tailscale, y deja llama-server como servicio
 # que solo escucha en la red privada de Tailscale, con clave.
 #
 # Uso, desde tu PC:
-#   scp -i nova-cerebro.key instalar-cerebro.sh ubuntu@IP_PUBLICA:
-#   ssh -i nova-cerebro.key ubuntu@IP_PUBLICA
+#   scp -i atlas-cerebro.key instalar-cerebro.sh ubuntu@IP_PUBLICA:
+#   ssh -i atlas-cerebro.key ubuntu@IP_PUBLICA
 #   bash instalar-cerebro.sh            (o: MODELO=14b bash instalar-cerebro.sh)
 #
-# Al final imprime la dirección y la clave que van en el config.json de NOVA.
+# Al final imprime la dirección y la clave que van en el config.json de ATLAS.
 set -euo pipefail
 
 MODELO="${MODELO:-8b}"
-DIR=/opt/nova-cerebro
+DIR=/opt/atlas-cerebro
 PUERTO=8080
 
 say() { printf '\n== %s\n' "$*"; }
@@ -31,7 +31,7 @@ sudo mkdir -p "$DIR/modelos"
 sudo chown -R "$USER" "$DIR"
 
 say "llama.cpp (Linux $ARQ)"
-URL=$(curl -fsSL -H 'User-Agent: nova-cerebro' "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=10" | python3 -c "
+URL=$(curl -fsSL -H 'User-Agent: atlas-cerebro' "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=10" | python3 -c "
 import json, re, sys
 for r in json.load(sys.stdin):
     for a in r.get('assets', []):
@@ -62,7 +62,7 @@ say "Tailscale (red privada entre tu PC y este servidor)"
 command -v tailscale >/dev/null || curl -fsSL https://tailscale.com/install.sh | sh
 if ! tailscale ip -4 >/dev/null 2>&1; then
   echo "   Abre el enlace que aparece abajo e inicia sesión con la MISMA cuenta que usarás en tu PC."
-  sudo tailscale up --hostname nova-cerebro
+  sudo tailscale up --hostname atlas-cerebro
 fi
 IP=$(tailscale ip -4 | head -1)
 # Las imágenes de Ubuntu de Oracle bloquean todo menos SSH; se abre solo la red de Tailscale.
@@ -74,15 +74,15 @@ CLAVE_ARCHIVO="$DIR/clave"
 [ -s "$CLAVE_ARCHIVO" ] || python3 -c "import secrets; print(secrets.token_urlsafe(32))" > "$CLAVE_ARCHIVO"
 chmod 600 "$CLAVE_ARCHIVO"
 HILOS=$(nproc)
-sudo tee /etc/systemd/system/nova-cerebro.service >/dev/null <<SERVICIO
+sudo tee /etc/systemd/system/atlas-cerebro.service >/dev/null <<SERVICIO
 [Unit]
-Description=Cerebro grande de NOVA (llama-server)
+Description=Cerebro grande de ATLAS (llama-server)
 After=network-online.target tailscaled.service
 Wants=network-online.target
 
 [Service]
 User=$USER
-ExecStart=/bin/bash -c 'exec $SERVER -m $DIR/modelos/$ARCHIVO --host \$(tailscale ip -4 | head -1) --port $PUERTO -c $CTX -t $HILOS --alias nova-cerebro --reasoning-budget 0 -ctk q8_0 -ctv q8_0 -fa on --api-key-file $CLAVE_ARCHIVO'
+ExecStart=/bin/bash -c 'exec $SERVER -m $DIR/modelos/$ARCHIVO --host \$(tailscale ip -4 | head -1) --port $PUERTO -c $CTX -t $HILOS --alias atlas-cerebro --reasoning-budget 0 -ctk q8_0 -ctv q8_0 -fa on --api-key-file $CLAVE_ARCHIVO'
 Restart=always
 RestartSec=10
 
@@ -90,20 +90,20 @@ RestartSec=10
 WantedBy=multi-user.target
 SERVICIO
 sudo systemctl daemon-reload
-sudo systemctl enable --now nova-cerebro >/dev/null
+sudo systemctl enable --now atlas-cerebro >/dev/null
 printf '   esperando a que cargue el modelo'
 for _ in $(seq 1 90); do
   if curl -fs "http://$IP:$PUERTO/health" >/dev/null 2>&1; then break; fi
   printf '.'; sleep 2
 done
 echo
-curl -fs "http://$IP:$PUERTO/health" >/dev/null || { echo "No arrancó. Revisa: journalctl -u nova-cerebro -n 50"; exit 1; }
+curl -fs "http://$IP:$PUERTO/health" >/dev/null || { echo "No arrancó. Revisa: journalctl -u atlas-cerebro -n 50"; exit 1; }
 
 say "Listo"
 cat <<FIN
-El cerebro grande de NOVA corre en este servidor, visible solo en tu red de Tailscale.
+El cerebro grande de ATLAS corre en este servidor, visible solo en tu red de Tailscale.
 
-En tu PC, agrega esto a %APPDATA%\\NOVA\\config.json (si ya tiene llaves, solo añade las dos líneas):
+En tu PC, agrega esto a %APPDATA%\\ATLAS\\config.json (si ya tiene llaves, solo añade las dos líneas):
 
   "cerebro_endpoint": "http://$IP:$PUERTO",
   "cerebro_clave": "$(cat "$CLAVE_ARCHIVO")"

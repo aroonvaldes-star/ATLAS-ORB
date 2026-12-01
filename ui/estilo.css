@@ -21,7 +21,7 @@ html, body {
   color: var(--texto);
 }
 
-/* En la ventana de NOVA y en el celular hay fondo; en el escritorio (Tauri), transparente. */
+/* En la ventana de ATLAS y en el celular hay fondo; en el escritorio (Tauri), transparente. */
 body.navegador, body.celular {
   background: radial-gradient(ellipse at 30% 45%, #0b1430 0%, var(--fondo-pagina) 70%);
 }
@@ -115,12 +115,12 @@ body.navegador, body.celular {
 .msg p { margin: 0 0 8px; }
 .msg p:last-child { margin-bottom: 0; }
 
-.msg.nova {
+.msg.atlas {
   position: relative;
   padding-left: 18px;
   color: var(--texto);
 }
-.msg.nova::before {
+.msg.atlas::before {
   content: "";
   position: absolute;
   left: 2px;
@@ -131,7 +131,7 @@ body.navegador, body.celular {
   background: var(--color-orbe);
   box-shadow: 0 0 10px var(--color-orbe);
 }
-.msg.nova.escribiendo::after {
+.msg.atlas.escribiendo::after {
   content: "▍";
   margin-left: 2px;
   color: var(--color-orbe);
@@ -243,7 +243,7 @@ body.navegador, body.celular {
 #entrada button:hover { background: rgba(255, 255, 255, 0.16); }
 #microfono.grabando { background: var(--peligro); }
 
-/* -------------------------------------------- ventana de NOVA (navegador) */
+/* -------------------------------------------- ventana de ATLAS (navegador) */
 
 /* Sin conversación todavía: el orbe al centro y la barra abajo. */
 body.navegador #charla {

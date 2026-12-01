@@ -2,9 +2,9 @@
 
 > **Mejor opción desde la 1.5:** OmniRoute junta Groq con otros proveedores gratis y cambia solo cuando uno se agota. Ver `OMNIROUTE.md`.
 
-No existen servidores gratis con GPU para dejar un modelo grande prendido todo el día (Oracle Always Free no trae GPU; Colab y Kaggle se apagan solos). Lo que sí existe son **APIs gratis** de modelos grandes. La mejor para NOVA hoy es **Groq**: muy rápida, buena con código y compatible con NOVA sin cambiar nada.
+No existen servidores gratis con GPU para dejar un modelo grande prendido todo el día (Oracle Always Free no trae GPU; Colab y Kaggle se apagan solos). Lo que sí existe son **APIs gratis** de modelos grandes. La mejor para ATLAS hoy es **Groq**: muy rápida, buena con código y compatible con ATLAS sin cambiar nada.
 
-**Importante:** lo que le preguntes a NOVA con el cerebro grande, incluido código o archivos, sale de tu PC hacia Groq. Groq dice que no entrena con tus datos, pero guarda registros hasta 30 días. Si no hay internet o se acaba el límite, NOVA contesta con su modelo local.
+**Importante:** lo que le preguntes a ATLAS con el cerebro grande, incluido código o archivos, sale de tu PC hacia Groq. Groq dice que no entrena con tus datos, pero guarda registros hasta 30 días. Si no hay internet o se acaba el límite, ATLAS contesta con su modelo local.
 
 ## Límites gratis (octubre 2026)
 
@@ -14,12 +14,12 @@ No existen servidores gratis con GPU para dejar un modelo grande prendido todo e
 ## 1. Crear la clave
 
 1. Entra a https://console.groq.com y crea una cuenta.
-2. Ve a **API Keys** → **Create API Key**, nombre `nova`.
+2. Ve a **API Keys** → **Create API Key**, nombre `atlas`.
 3. Copia la clave en ese momento. No la pegues en ningún chat, tampoco aquí.
 
-## 2. Decirle a NOVA
+## 2. Decirle a ATLAS
 
-Abre `%APPDATA%\NOVA\config.json` (si no existe, créalo) y deja algo así:
+Abre `%APPDATA%\ATLAS\config.json` (si no existe, créalo) y deja algo así:
 
 ```json
 {
@@ -33,9 +33,9 @@ Abre `%APPDATA%\NOVA\config.json` (si no existe, créalo) y deja algo así:
 
 Con `cerebro_auto` en `true` usa el cerebro grande siempre que haya red. Si prefieres usarlo solo cuando lo pidas, ponlo en `false` y empieza tu mensaje con «piénsalo bien:».
 
-Si lo haces en el Bloc de notas, en «Guardar como» elige **Tipo: Todos los archivos**. Si se guarda como `config.json.txt`, NOVA también lo lee.
+Si lo haces en el Bloc de notas, en «Guardar como» elige **Tipo: Todos los archivos**. Si se guarda como `config.json.txt`, ATLAS también lo lee.
 
-Reinicia NOVA. Si algo falla, NOVA te avisa y contesta con su modelo local; mándame el aviso.
+Reinicia ATLAS. Si algo falla, ATLAS te avisa y contesta con su modelo local; mándame el aviso.
 
 ## Segunda opción: OpenRouter
 

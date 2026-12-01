@@ -1,27 +1,27 @@
-# Actualiza NOVA desde su repositorio privado de GitHub (aroonvaldes-star/NOVA-IA).
+# Actualiza ATLAS desde su repositorio privado de GitHub (aroonvaldes-star/ATLAS-IA).
 # Archivo solo en ASCII a proposito, igual que instalar.ps1.
 #
 # Que hace:
-#   1. Cierra NOVA si esta abierta.
+#   1. Cierra ATLAS si esta abierta.
 #   2. Baja solo lo que cambio (git). La primera vez conecta esta carpeta con el repositorio.
-#   3. Si cambiaron las dependencias, las reinstala en el entorno de NOVA.
+#   3. Si cambiaron las dependencias, las reinstala en el entorno de ATLAS.
 #   4. Baja el orbe libre de escritorio si hay uno nuevo y rehace los accesos directos.
 #      Instala o actualiza OmniRoute (omniroute.ps1) para el cerebro grande.
-#   5. Vuelve a abrir NOVA (libre en el escritorio, o en su ventana con -Ventana).
+#   5. Vuelve a abrir ATLAS (libre en el escritorio, o en su ventana con -Ventana).
 #
 # Si guardaste cambios tuyos en estos archivos, no se pierden: quedan en "git stash".
 #
 # Opciones:
-#   -SinAbrir   no abre NOVA al terminar
+#   -SinAbrir   no abre ATLAS al terminar
 #   -Ventana    la abre en su ventana en vez de libre en el escritorio
 
 param([switch]$SinAbrir, [switch]$Ventana)
 
 $ErrorActionPreference = 'Stop'
-$Repo = 'https://github.com/aroonvaldes-star/NOVA-IA.git'
+$Repo = 'https://github.com/aroonvaldes-star/ATLAS-IA.git'
 $Rama = 'main'
 $Raiz = $PSScriptRoot
-$Datos = Join-Path $env:LOCALAPPDATA 'NOVA'
+$Datos = Join-Path $env:LOCALAPPDATA 'ATLAS'
 $Venv = Join-Path $Datos 'venv'
 
 function Paso($texto) { Write-Host "`n== $texto" -ForegroundColor Cyan }
@@ -52,17 +52,17 @@ Bien (git --version)
 
 Set-Location $Raiz
 if (-not (Test-Path (Join-Path $Raiz '.git'))) {
-    Aviso 'Primera vez: conecto esta carpeta con el repositorio de NOVA.'
+    Aviso 'Primera vez: conecto esta carpeta con el repositorio de ATLAS.'
     git init -q -b $Rama
     git remote add origin $Repo
 }
 
-# ------------------------------------------------------------ 2. Cerrar NOVA
+# ------------------------------------------------------------ 2. Cerrar ATLAS
 
-$abiertos = Get-Process -Name 'llama-server', 'whisper-cli', 'piper', 'pythonw', 'python', 'nova-escritorio', 'node' -ErrorAction SilentlyContinue |
+$abiertos = Get-Process -Name 'llama-server', 'whisper-cli', 'piper', 'pythonw', 'python', 'atlas-escritorio', 'node' -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -and $_.Path.StartsWith($Datos, [StringComparison]::OrdinalIgnoreCase) }
 if ($abiertos) {
-    Aviso 'NOVA estaba abierta; la cierro para actualizarla.'
+    Aviso 'ATLAS estaba abierta; la cierro para actualizarla.'
     $abiertos | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 2
 }
@@ -96,7 +96,7 @@ if ($antes -eq $despues) {
 $py = Join-Path $Venv 'Scripts\python.exe'
 $cambiaron = if ($antes -and $antes -ne $despues) { git diff --name-only $antes $despues } else { @() }
 if (-not (Test-Path $py)) {
-    Aviso 'NOVA aun no esta instalada en esta PC: abre instalar.bat.'
+    Aviso 'ATLAS aun no esta instalada en esta PC: abre instalar.bat.'
     exit 0
 }
 if (-not $antes -or ($cambiaron -contains 'pyproject.toml')) {
@@ -108,7 +108,7 @@ Paso 'Orbe de escritorio'
 . (Join-Path $Raiz 'escritorio.ps1')
 $exeEscritorio = Obtener-Escritorio $Raiz $Datos
 Crear-Accesos $Raiz $Datos $exeEscritorio
-if ($exeEscritorio) { Bien 'Listo: "NOVA" la abre libre en el escritorio y "NOVA en ventana" en su ventana.' }
+if ($exeEscritorio) { Bien 'Listo: "ATLAS" la abre libre en el escritorio y "ATLAS en ventana" en su ventana.' }
 else { Aviso 'Todavia no hay orbe de escritorio compilado; sigo con la ventana.' }
 
 # OmniRoute (cerebro grande con cambio automatico de proveedor). La primera vez pregunta por claves gratis.
@@ -118,7 +118,7 @@ try {
     if ($yaOmni) { & (Join-Path $Raiz 'omniroute.ps1') -SinPreguntas } else { & (Join-Path $Raiz 'omniroute.ps1') }
 } catch {
     Aviso "OmniRoute no quedo listo: $($_.Exception.Message)"
-    Aviso 'NOVA sigue funcionando; mandame este aviso o vuelve a abrir omniroute.bat.'
+    Aviso 'ATLAS sigue funcionando; mandame este aviso o vuelve a abrir omniroute.bat.'
 }
 
 if ($cambiaron -contains 'instalar.ps1') {
@@ -128,9 +128,9 @@ if ($cambiaron -contains 'instalar.ps1') {
 # ------------------------------------------------------------- 5. Abrir
 
 if (-not $SinAbrir) {
-    Paso 'Abriendo NOVA'
+    Paso 'Abriendo ATLAS'
     if ($exeEscritorio -and -not $Ventana) { Start-Process -FilePath $exeEscritorio -WorkingDirectory $Raiz }
-    else { Start-Process -FilePath (Join-Path $Venv 'Scripts\pythonw.exe') -ArgumentList '-m nova servidor --abrir' -WorkingDirectory $Raiz }
+    else { Start-Process -FilePath (Join-Path $Venv 'Scripts\pythonw.exe') -ArgumentList '-m atlas servidor --abrir' -WorkingDirectory $Raiz }
 }
 Write-Host ''
 Write-Host 'Listo.' -ForegroundColor Green

@@ -1,6 +1,6 @@
 ---
 name: crear-skill
-description: Crear o escribir una skill nueva para NOVA (un SKILL.md) cuando el usuario quiere enseñarte a hacer algo de cierta forma siempre.
+description: Crear o escribir una skill nueva para ATLAS (un SKILL.md) cuando el usuario quiere enseñarte a hacer algo de cierta forma siempre.
 ---
 
 # Crear una skill
@@ -21,6 +21,6 @@ description: Qué hace y cuándo usarla, con las palabras que diría el usuario 
 2. Paso concreto.
 ```
 
-4. Propón guardarlo con escribir_archivo en `~/Documents/NOVA skills/el-nombre/SKILL.md`.
-5. Dile al usuario que, para activarla, mueva la carpeta `el-nombre` a la carpeta `skills` de NOVA
-   o a `%APPDATA%\NOVA\skills`. Tú no puedes activarla sola: así nadie más puede meterte instrucciones.
+4. Propón guardarlo con escribir_archivo en `~/Documents/ATLAS skills/el-nombre/SKILL.md`.
+5. Dile al usuario que, para activarla, mueva la carpeta `el-nombre` a la carpeta `skills` de ATLAS
+   o a `%APPDATA%\ATLAS\skills`. Tú no puedes activarla sola: así nadie más puede meterte instrucciones.
