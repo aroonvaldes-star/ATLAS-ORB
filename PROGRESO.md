@@ -1,10 +1,10 @@
-# ATLAS: lo que llevamos
+# ATLAS ORB: lo que llevamos
 
-Resumen al 27 de octubre de 2026. Versión actual: **1.5.0**.
+ Evolución unificada de **ATLAS** (nacida en NOVORA OS → adaptada a Windows como NOVA 1.5 → reinventada como **ATLAS 2.0** multiplataforma para Windows 11 y Linux Fedora/KDE). Versión actual: **2.0.0** (`aroonvaldes-star/ATLAS-ORB`).
 
 ## 1. Qué es ATLAS y qué decidimos
 
-ATLAS (antes ATLAS) es una asistente de escritorio para Windows que vive en tu PC. Pediste que fuera **totalmente independiente** de NOVORA OS y de tus otros proyectos:
+ATLAS (conocida temporalmente como NOVA en las versiones 0.1–1.5 de Windows) es una asistente e ingeniera de escritorio que vive en tu PC y es **totalmente independiente** de servidores externos:
 
 - Motor propio: corre un modelo de lenguaje local con llama.cpp, sin depender de servicios en la nube.
 - Animaciones propias: un orbe holográfico, no el cerebro de ATLAS.

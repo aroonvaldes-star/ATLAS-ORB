@@ -1,122 +1,93 @@
-# ATLAS
+# ATLAS ORB
 
-ATLAS es una asistente de inteligencia artificial que vive en tu computadora. Es un proyecto propio e independiente: tiene su motor, su memoria, su voz, su personalidad y su avatar, un orbe holográfico que flota libre por tu escritorio. Funciona sin internet y, cuando hay conexión y no sabe algo, lo busca en seguida.
+**ATLAS** es tu asistente e ingeniera de inteligencia artificial local que vive directamente en tu computadora (**Windows 11** y **Linux Fedora / KDE Plasma**). Es un sistema propio e independiente: tiene su motor local, su memoria persistente, su voz, su personalidad dual (compañera cercana y modo ingeniera) y su avatar: **un orbe holográfico 3D que flota libre sobre todas tus pantallas y ventanas**, dejando pasar los clics al escritorio. Funciona 100% sin internet y, cuando hay red y algo requiere datos recientes, lo investiga citando fuentes.
 
-> **Estado: versión 1.5.0.** Instalada en la PC de Aroon (Windows 11, RTX 3050). Se actualiza desde este repositorio con `actualizar.bat`. Cada cambio corre 271 pruebas en Linux y en Windows (GitHub Actions), y GitHub compila el orbe de escritorio. Falta probar en la PC de Aroon lo que depende de su equipo: ver [Pendiente de verificar](#pendiente-de-verificar).
+> **Estado: versión 2.0.0 (`aroonvaldes-star/ATLAS-ORB`).** Verificada en **Fedora 44 KDE Plasma** (RTX 3050 4 GB VRAM con Ollama + `nemotron-3-nano:4b`, voz `Piper es_MX` + oído `whisper.cpp`, visión/OCR con Spectacle + Tesseract y Orbe 3D transparente multi-monitor) y en **Windows 11** (instalador `instalar.bat`, `actualizar.bat` y compilación automática de `atlas-escritorio.exe` en GitHub Actions). Comparte su memoria SQLite (`atlas.db`) y skills con **ATLAS CLI v3.0**.
 
 ![Estados del orbe: procesando, buscando, hablando y activa en tecnología](docs/capturas/estados.png)
 
 ## Qué hace
 
-| | |
-|---|---|
-| **Motor propio** | Lanza `llama-server` (llama.cpp) dentro de la app, solo en `127.0.0.1`, lo carga al abrir ATLAS y lo deja cargado mientras está abierta. Mide la memoria de video libre y acomoda el contexto y las capas para no desbordarse a la memoria compartida (eso lo vuelve lentísimo). Recorta lo que manda para que siempre quepa. Cada respuesta deja su tiempo en `estado\tiempos.log`. En Windows vive en un Job Object: si ATLAS se cierra, el motor muere con ella. |
-| **Personalidad** | Cálida, mexicana, directa y honesta de que es una IA. Editable en `personalidad.md`. |
-| **Conciencia de sí misma** | En cada respuesta sabe qué versión es, qué modelo usa, si hay internet, qué voz tiene y qué recuerda. Recuerda cuándo «nació». |
-| **Memoria de ti** | Quién eres, cómo hablas, gustos, proyectos, momentos y preferencias. Aprende por reglas al instante («me llamo…», «recuerda que…») y con el modelo cada 10 mensajes. «¿Qué sabes de mí?», «olvida lo de…», «esto no lo recuerdes» (modo privado). Nunca guarda contraseñas, claves, tarjetas ni códigos. |
-| **Conversación junto al orbe** | Lo que se dicen aparece al lado del orbe, sin recuadros; lo viejo se desvanece y vuelves a ello con la barra. Al reabrir, la conversación sigue y ATLAS la tiene en cuenta. |
-| **Ve tu pantalla** | «Mira mi pantalla» o «¿qué ves?»: captura la pantalla (escondiendo su ventana un instante) y la mira con el modelo con vista (Qwen3-VL 4B) o lee su texto con el OCR de Windows. Siempre sabe en qué ventana estás trabajando. |
-| **Conoce tus archivos** | Lee Documentos y Escritorio, más las carpetas que le pidas («conoce la carpeta N:\\…»): texto, código y Word. Usa lo relevante como contexto y encuentra archivos por nombre. |
-| **Aprende de internet** | Si responde «no sé» y hay conexión, busca y vuelve a responder citando fuentes. Lo que aprende queda guardado para usarlo sin conexión. |
-| **Herramientas** | Buscar y leer en la web, buscar en su memoria y en tus documentos indexados, leer y listar archivos de todas tus unidades, proponer escribir archivos, órdenes (git, dotnet…), calculadora, notas, tareas y discos. |
-| **Skills** | Carpetas con un `SKILL.md` (formato Agent Skills) que le enseñan a hacer algo a tu manera. Trae cuatro: `crear-skill`, `revisar-codigo`, `mensaje-commit` y `explicar-error`. Pon las tuyas en `skills\` o en `%APPDATA%\ATLAS\skills`; también lee `~/.claude/skills`. «Baja las skills de anthropic» trae las de github.com/anthropics/skills (menos docx, pdf, pptx y xlsx, por su licencia). «¿Qué skills tienes?», «usa la skill …». Ver [skills/LEEME.md](skills/LEEME.md). |
-| **Seguridad** | Nunca corre como administrador. Nada de formatear, particionar, arranque, BitLocker, registro ni borrado masivo. Lo que cambia algo se confirma con un código de 4 cifras que solo aparece en pantalla. Páginas, archivos y pantalla son datos, nunca órdenes. |
-| **Voz** | Pulsar para hablar (Ctrl+Alt+Espacio): whisper.cpp para oír y Piper con voz es_MX para hablar, todo local. El orbe late con su voz. |
-| **Plática de a ratos** | Hasta 3 veces al día te habla por iniciativa (retoma tus proyectos, pregunta cómo te fue, sugiere un descanso). Nunca con pantalla completa, en llamada, con «No molestar» ni de 23:00 a 08:00. |
-| **Orbe** | Red de nodos y conexiones con anillos orbitales. Reposo (azul tenue), activa (azul brillante), procesando (dorado), buscando (verde), hablando (púrpura). Colores por contexto: azul general, cian tecnología, púrpura creatividad, dorado análisis, verde investigación, rojo prioridad, rosa apoyo. Se mueve libre por el escritorio y se aparta del cursor. |
-| **Cerebro grande** | Opcional: modelos grandes en la nube para entender mejor. Con OmniRoute en tu PC (`omniroute.bat`, ver `oracle/OMNIROUTE.md`) junta varios proveedores gratis y cambia solo cuando uno se agota; «¿quién contestó?» dice qué modelo respondió. También sirve Groq directo (`oracle/CEREBRO-GRATIS.md`). Con `cerebro_auto` lo usa siempre que hay internet; si falla o no hay red, contesta con el modelo local. |
-| **Tus archivos primero** | Si le preguntas por tus archivos, carpetas o proyectos, usa sus herramientas locales (y revisa la ruta que escribas) en vez de buscar en internet. |
-| **Libre en el escritorio** | El acceso «ATLAS» abre el orbe flotando sobre tus ventanas, sin marco y dejando pasar los clics; «ATLAS en ventana» la abre en su ventana. Para escribirle: clic en el orbe, Alt Gr+A (Ctrl+Alt+A) o clic en su icono junto al reloj. Alt Gr+Q (o Ctrl+Shift+Q) la esconde y la vuelve a sacar. Se queda quieta mientras piensa o habla, y el texto va sobre un vidrio oscuro para leerse con cualquier fondo. |
-| **Celular** | Conexión directa celular ↔ PC por el Wi-Fi de tu casa, sin nube. Emparejas con un código de 6 cifras. |
+| Capacidad | Detalle |
+| :--- | :--- |
+| **Motor local híbrido (Ollama + llama.cpp)** | Usa automáticamente **Ollama** (`127.0.0.1:11434`, modelo `atlas` / `nemotron-3-nano:4b`) para respuesta inmediata (~1.3 s en RTX 3050), o lanza `llama-server` (`llama.cpp` embebido en `127.0.0.1:8181`) ajustando capas y contexto a tus 4 GB de VRAM. En Windows vive en un Job Object (`KILL_ON_JOB_CLOSE`). |
+| **Orbe 3D libre en el escritorio (Multi-Monitor)** | Flota transparente sobre todas tus ventanas y pantallas (`escritorio_linux.py` con `PySide6` + `XShapeInput` en Linux KDE/Wayland, y **Tauri** en Windows). Esquiva el cursor cuando pasas rápido, permite **arrastrarlo con el ratón a cualquier pantalla o esquina** (doble clic para volver al vuelo libre) y despliega su barra de escritura justo debajo al darle clic. |
+| **Personalidad dual adaptativa** | Cálida, directa y en español de México al conversar en el Orbe, por voz o desde el celular; precisa, quirúrgica y técnica cuando trabajas en código, depuración o Git. Editable en `personalidad.md`. |
+| **Memoria unificada de ti (`atlas.db`)** | SQLite con FTS5: quién eres, tus gustos, proyectos, notas, tareas y documentos indexados. Compartida en tiempo real con la TUI de ingeniería (`ATLAS`). Filtra contraseñas, tarjetas y claves para no guardarlas nunca. |
+| **Ve tu pantalla** | «Mira mi pantalla» o «¿qué ves?»: captura en Windows (Win32 DPI-aware + `Windows.Media.Ocr`) y en Linux (`Spectacle` + `Tesseract` en español), o usa un modelo con visión (`mmproj`). |
+| **Herramientas de ingeniería y archivos** | `analizar_carpeta`, `buscar_codigo` (regex/texto ignorando `node_modules`/`bin`/`obj`), `leer_archivo` (completo o paginado por líneas `inicio`/`fin`), `editar_archivo` (muestra diff unificado y crea respaldo `.atlas-bak`), `escribir_archivo`, `orden` clasificada por seguridad y lectura de **todas tus particiones y discos externos**. |
+| **Skills (`SKILL.md`)** | Formato estándar Agent Skills (`crear-skill`, `revisar-codigo`, `mensaje-commit`, `explicar-error`, más las tuyas o las de `anthropics/skills`). |
+| **Voz 100% local** | Oído con `whisper.cpp` y habla natural con `Piper` (`es_MX-claude-high.onnx`). El orbe late al ritmo de la voz. |
+| **Cerebro grande opcional (`OmniRoute`)** | Conecta `http://127.0.0.1:20128/v1` (`modelo: auto`) para rotar entre proveedores con cuota gratis (`Groq`, `Cerebras`, `OpenRouter`, `Gemini`) sin detenerse, auditando quién contestó en `estado/auditoria.jsonl`. |
+| **Seguridad cerrada por defecto** | Rechaza correr como `root`/Administrador. Bloquea formateo, particionado, arranque, BitLocker y borrado masivo. Toda escritura u orden con efecto exige código de 4 cifras en pantalla. |
+| **Celular en red local** | Conexión directa celular ↔ PC con TLS propio y emparejamiento de 6 cifras sin pasar por la nube. |
 
-## Estructura
+---
 
-```
-atlas/                 núcleo en Python (sin dependencias obligatorias)
-  nucleo.py           el cerebro: une todo y piensa en pasos (ACCION/FINAL)
-  motor.py            llama-server administrado (+ motor simulado sin modelo)
-  memoria.py          SQLite: recuerdos, conocimiento, conversaciones, notas, tareas, documentos
-  aprendizaje.py      cómo aprende de ti
-  personalidad.py     identidad, estado propio, colores por contexto
-  herramientas.py     lo que puede usar mientras piensa
-  skills.py           skills (carpetas con SKILL.md): catálogo, elegir y leer
-  politica.py         política de órdenes y rutas (falla cerrada)
-  internet.py         buscar y leer, sin redes internas
-  voz.py              whisper.cpp, Piper y órdenes rápidas
-  platica.py          iniciativa con límites
-  celular.py          emparejamiento y HTTPS propio para el celular
-  servidor.py         API local para el orbe (y para el celular)
-  cli.py              la orden `atlas`
-skills/               skills incluidas (y las tuyas, si quieres)
-ui/                   el orbe (Three.js, sin internet) y la interfaz
-desktop/src-tauri/    envoltorio de escritorio: ventana transparente, bandeja, atajos
-tests/                pruebas automáticas
+## Estructura del repositorio
+
+```text
+atlas/                  núcleo multiplataforma en Python
+  nucleo.py             cerebro agéntico (pasos ACCION/FINAL, aprendizaje, eventos SSE)
+  motor.py              MotorOllama + MotorLlama (llama.cpp) + MotorRemoto + MotorSimulado
+  escritorio_linux.py   orbe 3D transparente multi-monitor para Linux (KDE/XWayland + XShape)
+  memoria.py            SQLite FTS5 (recuerdos, conocimiento, notas, tareas, documentos)
+  herramientas.py       herramientas locales, web, particiones, buscar_codigo y editar_archivo
+  pantalla.py           captura y OCR nativos para Windows 11 y Linux (Spectacle + Tesseract)
+  voz.py                whisper.cpp, Piper es_MX y órdenes rápidas instantáneas
+  politica.py           política de seguridad de órdenes y rutas (falla cerrada)
+  omniroute.py          gestión y auditoría local de OmniRoute
+  celular.py            emparejamiento y certificado TLS propio
+  servidor.py           API local protegida por token para el Orbe y el celular
+  diagnostico.py        verificación integral del sistema (GPU, Ollama/llama, voz, OCR, red)
+  cli.py                interfaz de línea de comandos (`atlas` / `ATLAS orbe`)
+ui/                     motor gráfico 3D del Orbe (Three.js sin CDN externo) e interfaz
+desktop/src-tauri/      envoltorio transparente en Rust/Tauri v2 para Windows (multi-monitor)
+skills/                 catálogo base de Agent Skills (`SKILL.md`)
+oracle/                 guías y scripts de Cerebro Grande / OmniRoute
+tests/                  suite automatizada pytest (Linux + Windows en GitHub Actions)
 ```
 
-## Instalar en Windows
+---
 
-Doble clic en **`instalar.bat`** (sin «Ejecutar como administrador»). Instala Python si falta, crea el entorno de ATLAS, detecta tu tarjeta y baja llama.cpp con CUDA 12 (o Vulkan), el modelo Qwen3 4B Instruct (Q4_K_M, verificado con SHA256), whisper.cpp con el modelo small y Piper con voz es_MX. Crea el acceso **ATLAS** en el menú Inicio (Ctrl+Alt+N), revisa el equipo con `atlas diagnostico` y abre ATLAS. Todo queda en `%LOCALAPPDATA%\ATLAS`.
+## Instalación y uso
 
-La guía de la primera prueba, paso a paso, está en [PRUEBA-WINDOWS.md](PRUEBA-WINDOWS.md).
+### En Linux (Fedora 44 KDE Plasma / Ubuntu / Arch)
 
-<details><summary>Instalación a mano</summary>
+```bash
+pip install -e ".[completo,pruebas]"
 
-1. Python 3.12 de python.org y `pip install -e .[completo]` en esta carpeta.
-2. llama.cpp para Windows (`llama-<versión>-bin-win-cuda-12.4-x64.zip` más `cudart-llama-bin-win-cuda-12.4-x64.zip`, o la de Vulkan) en `%LOCALAPPDATA%\ATLAS\llama\`.
-3. Un modelo GGUF de 3–4B en Q4_K_M: `atlas modelo instalar C:\ruta\modelo.gguf`.
-4. Opcional: `whisper-cli.exe` y `ggml-small.bin` en `%LOCALAPPDATA%\ATLAS\whisper\`; `piper.exe` y `es_MX-claude-high.onnx` (+ `.onnx.json`) en `%LOCALAPPDATA%\ATLAS\piper\`.
+# Abrir el Orbe 3D flotando libre sobre todas tus pantallas
+ATLAS orbe
 
-</details>
+# Controles rápidos del Orbe (ideales para atajos globales de KDE)
+ATLAS orbe --escribir     # Abre o cierra la barra flotante de texto/micrófono
+ATLAS orbe --libre        # Suelta el orbe si lo fijaste arrastrándolo
+ATLAS orbe --esconder     # Oculta o muestra el orbe en pantalla
+ATLAS orbe --salir        # Cierra el orbe de escritorio
 
-## Usar
+# Diagnóstico completo y uso desde terminal
+ATLAS diagnostico
+ATLAS preguntar "¿Qué proyectos recuerdas que tengo activos?"
+```
 
-- **Ventana de ATLAS:** el acceso **ATLAS** del menú Inicio (Ctrl+Alt+N) o `iniciar-atlas.bat`. Abre el orbe en su propia ventana (Edge en modo app). Si ATLAS ya está abierta, solo trae la ventana.
-- **Escritorio (orbe libre sobre todas las ventanas):** necesitas Rust y la CLI de Tauri (`cargo install tauri-cli --version "^2"`). Luego en `desktop\src-tauri`:
-  ```
-  cargo tauri dev        (para probar)
-  cargo tauri build      (instalador .exe por usuario)
-  ```
-  El envoltorio arranca el núcleo solo y lo cierra al salir. **Ctrl+Alt+A** abre la barra para escribir, **Esc** la esconde, mantén **Ctrl+Alt+Espacio** para hablar.
-- **Terminal:** `atlas chat`, `atlas preguntar "…"`, `atlas yo`, `atlas tareas`, `atlas memoria indexar D:\Proyectos`, `atlas web buscar "…"`, `atlas orden "git status"`, `atlas skills`.
+### En Windows 11
 
-### Celular
+Doble clic en **`instalar.bat`** (sin «Ejecutar como administrador»). Configura Python, el entorno en `%LOCALAPPDATA%\ATLAS`, `llama.cpp` con CUDA 12 (o conecta tu Ollama local), `whisper.cpp`, `Piper` (`es_MX`), descarga `atlas-escritorio.exe` compilado por GitHub Actions y crea los accesos directos **ATLAS** y **ATLAS en ventana**. Para actualizar cambios futuros: doble clic en **`actualizar.bat`**. Ver guía detallada en [PRUEBA-WINDOWS.md](PRUEBA-WINDOWS.md).
 
-1. Con ATLAS abierta en la PC, dile **«conecta mi celular»**. Te da una dirección (por ejemplo `https://192.168.1.20:8191/`) y un código de 6 cifras que vale 5 minutos.
-2. En el celular, conectado al mismo Wi-Fi, abre esa dirección. La primera vez el navegador dirá que el certificado no es de confianza: es el certificado propio de ATLAS, acéptalo.
-3. Escribe el código. Listo: el celular queda emparejado y puedes agregarlo a la pantalla de inicio como app.
+---
 
-Windows te preguntará si permites a Python en redes privadas: acepta solo **redes privadas**. «Desconecta mis celulares» revoca todos. Desde el celular puedes chatear, hablarle y confirmar acciones normales; lo que exige clic en la PC (escribir fuera de tu carpeta o en otra unidad) solo se confirma en la PC. Fuera de tu casa no funciona todavía (ver hoja de ruta).
+## Conexión con el celular
+
+1. Dile a ATLAS **«conecta mi celular»**: te mostrará una dirección `https://192.168.x.x:8191/` y un código temporal de 6 cifras.
+2. Abre esa dirección desde tu teléfono en el mismo Wi-Fi, acepta el certificado local de ATLAS e introduce el código.
 
 ![ATLAS en el celular: emparejar y conversar](docs/capturas/celular.png)
 
-Para que el servidor del celular arranque siempre, pon `"celular": true` en `%APPDATA%\ATLAS\config.json`.
+---
 
-## Configuración
+## Pruebas automáticas
 
-`%APPDATA%\ATLAS\config.json` (solo las claves que quieras cambiar). Las principales: `internet`, `internet_searxng_url`, `unidades_excluidas`, `platica`, `platica_max_dia`, `silencio_desde`, `silencio_hasta`, `voz_responder_hablando`, `celular`, `gpu_layers`, `context`. Todas están en `atlas/config.py`.
-
-## Pruebas
-
+```bash
+python -m pytest -q
 ```
-pip install pytest
-python -m pytest
-```
-
-## Pendiente de verificar
-
-Lo que no se ha podido comprobar todavía, en orden de importancia:
-
-1. **Con un modelo real**: que un modelo de 3–4B siga bien el formato `ACCION:/FINAL:` y la velocidad en la RTX 3050.
-1. **La vista (0.2)**: que Qwen3-VL 4B con su proyector quepa en 4 GB (el proyector va en el procesador) y que siga las herramientas tan bien como el modelo de texto. Si no, `"vision": false` en `config.json` vuelve al modelo de texto y ATLAS usa el OCR de Windows.
-1. **Captura y OCR**: ya funcionan en Windows (lo confirman las pruebas en GitHub); falta verlos con tu pantalla real.
-2. **El orbe de escritorio en tu PC**: GitHub lo compila en Windows, pero la transparencia, el paso de clics, la barra y los atajos solo se ven en tu pantalla. Si algo falla, queda anotado en `%LOCALAPPDATA%\ATLAS\estado\escritorio.log`.
-3. **Búsqueda en DuckDuckGo**: el lector de resultados está probado con HTML de ejemplo; si DuckDuckGo bloquea las consultas, usa una instancia de SearXNG (`internet_searxng_url`).
-4. **Voz**: los argumentos de `whisper-cli` y `piper` según las versiones que instales.
-5. **Celular**: que la red de tu casa permita la conexión y que el micrófono del celular funcione con el certificado propio.
-
-## Hoja de ruta
-
-- **0.2 Siempre atenta:** palabra de activación «Oye, ATLAS» (openWakeWord), ver la pantalla con OCR de Windows, vigilantes de proyectos, instalador con todo incluido.
-- **0.3 Aprende más:** búsqueda por significado (embeddings locales), consolidación nocturna más inteligente, redactar como tú.
-- **0.4 Desarrolladora:** integración con VS Code, crear y probar proyectos completos, crear documentos e imágenes.
-- **Celular fuera de casa:** conexión cifrada punto a punto (por ejemplo con Tailscale) sin pasar por servidores de ATLAS.

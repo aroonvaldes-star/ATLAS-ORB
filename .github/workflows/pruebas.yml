@@ -1,5 +1,5 @@
-# Prueba ATLAS en Windows de verdad: las pruebas de Python y que los scripts de PowerShell se lean bien.
-name: Pruebas en Windows
+# Prueba ATLAS en Linux y en Windows: las pruebas de Python y que los scripts de PowerShell se lean bien.
+name: Pruebas multiplataforma (Linux + Windows)
 
 on:
   push:
@@ -8,6 +8,18 @@ on:
   workflow_dispatch:
 
 jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pruebas de Python en Linux
+        run: |
+          python -m pip install --disable-pip-version-check -q -e ".[completo,pruebas]"
+          python -m pytest -q -rfE --tb=line
+
   windows:
     runs-on: windows-latest
     steps:

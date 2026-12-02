@@ -88,37 +88,70 @@ def diagnosticar(config: Config | None = None, rapido: bool = False) -> Reporte:
     else:
         r(AVISO, "No encontré nvidia-smi", "Sin controlador de NVIDIA el motor usará Vulkan o el procesador (más lento).")
 
-    r.titulo("Motor de IA (llama.cpp)")
-    from .motor import MotorLlama, buscar_binario, buscar_modelo, es_gguf
+    r.titulo("Motor de IA local (Ollama / llama.cpp)")
+    from .motor import MotorLlama, MotorOllama, buscar_binario, buscar_mmproj, buscar_modelo, es_gguf
+    from .nucleo import ACCION, sin_pensamientos
+    from .personalidad import HERRAMIENTAS_DOC
+
+    ollama = MotorOllama(config)
+    ollama_ok = ollama.disponible()
+    if ollama_ok:
+        r(BIEN, f"Ollama activo en {ollama.endpoint} · modelo: {ollama.modelo}")
+        if not rapido:
+            try:
+                t0 = time.monotonic()
+                texto = ollama.chat(
+                    [{"role": "system", "content": "Responde en español, en una sola línea, empezando con FINAL:"},
+                     {"role": "user", "content": "Preséntate en una frase."}],
+                    max_tokens=80,
+                    temperatura=0.2,
+                )
+                dur = time.monotonic() - t0
+                tok = ollama.metricas.get("tokens") or max(len(texto) // 4, 1)
+                vel = tok / max(ollama.metricas.get("segundos") or dur, 0.01)
+                r(BIEN if vel >= 8 else AVISO, f"Respuesta Ollama en {dur:.1f} s (~{vel:.0f} tokens/s)")
+                salida = sin_pensamientos(
+                    ollama.chat(
+                        [{"role": "system", "content": HERRAMIENTAS_DOC},
+                         {"role": "user", "content": "¿Cuánto es 1234 por 5678? Usa la herramienta calcular."}],
+                        max_tokens=120,
+                        temperatura=0.1,
+                    )
+                )
+                r(BIEN if ACCION.match(salida) else AVISO, "Uso de herramientas (Ollama): " + salida.strip()[:120].replace("\n", " "))
+            except Exception as exc:  # noqa: BLE001
+                r(MAL, f"Ollama falló al responder: {exc}")
 
     binario = buscar_binario(config)
+    modelo = buscar_modelo(config)
+    mmproj = buscar_mmproj(config, modelo) if modelo else None
+
     if binario:
         p = _correr([str(binario), "--version"])
         version = ((p.stdout or "") + (p.stderr or "")).strip().splitlines()[-1] if p else "no respondió"
         r(BIEN if p and p.returncode == 0 else MAL, f"llama-server: {binario}", "" if p and p.returncode == 0 else
           f"No arranca ({version}). Si es la versión CUDA, falta el paquete cudart o el controlador de NVIDIA.")
-        if p and p.returncode == 0:
-            r(BIEN, "Versión: " + version)
+    elif not ollama_ok:
+        r(MAL, "No encontré ni Ollama activo ni llama-server",
+          f"Prende Ollama (modelo «{config.ollama_modelo}») o ejecuta instalar.bat para bajar llama.cpp.")
     else:
-        r(MAL, "No encontré llama-server", f"Ejecuta instalar.bat o copia llama.cpp a {config.rutas.datos / 'llama'}.")
-    modelo = buscar_modelo(config)
+        r(AVISO, "llama-server no instalado (opcional: ya usas Ollama como motor principal)")
+
     if modelo and es_gguf(modelo):
-        r(BIEN, f"Modelo: {modelo.name} ({modelo.stat().st_size / 1e9:.2f} GB)")
+        r(BIEN, f"Modelo GGUF: {modelo.name} ({modelo.stat().st_size / 1e9:.2f} GB)")
     elif modelo:
         r(MAL, f"{modelo.name} no es un GGUF válido", "Vuelve a descargarlo; probablemente quedó incompleto.")
-    else:
-        r(MAL, "No hay modelo instalado", "Ejecuta instalar.bat o usa: atlas modelo instalar archivo.gguf")
-    from .motor import buscar_mmproj
+    elif not ollama_ok:
+        r(MAL, "No hay modelo instalado", "Descarga el modelo en Ollama o usa: atlas modelo instalar archivo.gguf")
 
-    mmproj = buscar_mmproj(config, modelo) if modelo else None
     if mmproj:
         r(BIEN, f"Vista: {mmproj.name} (puede ver imágenes y tu pantalla)")
     else:
-        r(AVISO, "Sin modelo con vista", "ATLAS leerá el texto de tu pantalla con el OCR de Windows. Para que vea, ejecuta instalar.bat.")
-    if not _puerto_libre(int(config.endpoint.rsplit(":", 1)[-1])):
+        r(AVISO, "Sin proyector mmproj local", "ATLAS leerá el texto de tu pantalla con OCR (Windows.Media.Ocr o Tesseract en Linux).")
+    if not ollama_ok and not _puerto_libre(int(config.endpoint.rsplit(":", 1)[-1])):
         r(AVISO, f"El puerto del motor ({config.endpoint}) está ocupado", "Si no es ATLAS, cambia «endpoint» en config.json.")
 
-    if binario and modelo and not rapido:
+    if binario and modelo and not ollama_ok and not rapido:
         motor = MotorLlama(config)
         try:
             t0 = time.monotonic()
@@ -136,8 +169,6 @@ def diagnosticar(config: Config | None = None, rapido: bool = False) -> Reporte:
               "" if vel >= 8 else "Va lento: revisa que use la GPU (versión CUDA) o baja «context» en config.json.")
             r(BIEN if texto.strip().upper().startswith("FINAL") else AVISO, "Formato: " + texto.strip()[:120].replace("\n", " "),
               "" if texto.strip().upper().startswith("FINAL") else "El modelo no siguió el formato; ATLAS lo tolera, pero un modelo instruct sigue mejor las herramientas.")
-            from .nucleo import ACCION, sin_pensamientos
-            from .personalidad import HERRAMIENTAS_DOC
 
             salida = sin_pensamientos(motor.chat([{"role": "system", "content": HERRAMIENTAS_DOC},
                                                   {"role": "user", "content": "¿Cuánto es 1234 por 5678? Usa la herramienta calcular."}],
@@ -257,7 +288,17 @@ def diagnosticar(config: Config | None = None, rapido: bool = False) -> Reporte:
         except Exception as exc:  # noqa: BLE001
             r(MAL, f"No pude capturar la pantalla: {exc}")
     else:
-        r(AVISO, "Ver la pantalla solo funciona en Windows")
+        spec = shutil.which("spectacle")
+        tess = shutil.which("tesseract")
+        r(BIEN if spec else AVISO, f"Captura de pantalla (Spectacle): {spec or 'no instalado'}",
+          "" if spec else "sudo dnf install spectacle")
+        r(BIEN if tess else AVISO, f"OCR en Linux (Tesseract): {tess or 'no instalado'}",
+          "" if tess else "sudo dnf install tesseract tesseract-langpack-spa")
+        try:
+            from PySide6 import QtWebEngineWidgets as _qwe  # noqa: F401
+            r(BIEN, "Orbe 3D transparente de escritorio en Linux (PySide6 + QtWebEngine disponible)")
+        except ImportError:
+            r(AVISO, "Orbe 3D de escritorio requiere PySide6 + QtWebEngine", "sudo dnf install python3-pyside6 qt6-qtwebengine")
     from .memoria import Memoria
     from .nucleo import _variantes_carpeta
     import json as _json

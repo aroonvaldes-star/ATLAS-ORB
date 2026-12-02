@@ -2,12 +2,12 @@
 
 ## Recibir los cambios sin zip (desde GitHub)
 
-ATLAS ahora vive en tu repositorio privado `aroonvaldes-star/ATLAS-IA`. Ya no hace falta bajar el zip.
+ATLAS ahora vive en tu repositorio `aroonvaldes-star/ATLAS-ORB`. Ya no hace falta bajar el zip.
 
 **La primera vez**, abre PowerShell (la terminal de VS Code sirve) dentro de tu carpeta de ATLAS, la que tiene `instalar.bat`, y pega:
 
 ```powershell
-git init -b main; git remote add origin https://github.com/aroonvaldes-star/ATLAS-IA.git; git fetch origin main; git reset --hard origin/main; .\instalar.bat
+git init -b main; git remote add origin https://github.com/aroonvaldes-star/ATLAS-ORB.git; git fetch origin main; git reset --hard origin/main; .\instalar.bat
 ```
 
 Si GitHub te pide entrar, hazlo con tu cuenta en la ventana que abre. El instalador reutiliza lo que ya bajaste.

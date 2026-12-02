@@ -95,10 +95,43 @@ def unidades() -> list[dict]:
                 info["estado"] = "no disponible (¿BitLocker bloqueado o unidad vacía?)"
             salida.append(info)
     else:
-        for ruta in sorted({"/", str(Path.home())}):
-            uso = shutil.disk_usage(ruta)
-            salida.append({"unidad": ruta, "total_gb": round(uso.total / 1e9, 1), "libre_gb": round(uso.free / 1e9, 1),
-                           "libre_pct": round(100 * uso.free / uso.total, 1) if uso.total else 0})
+        fs_reales = {"ext4", "ext3", "btrfs", "xfs", "f2fs", "zfs", "ntfs", "ntfs3", "fuseblk", "vfat", "exfat"}
+        vistos: set[str] = set()
+        montajes: list[tuple[str, str, str]] = []
+        try:
+            with open("/proc/mounts", encoding="utf-8", errors="replace") as f:
+                for linea in f:
+                    partes = linea.split()
+                    if len(partes) < 3:
+                        continue
+                    disp, punto, fstype = partes[0], partes[1].replace("\\040", " "), partes[2]
+                    if fstype not in fs_reales or punto.startswith(("/boot", "/var/lib/snapd", "/snap")):
+                        continue
+                    clave = f"{disp}:{punto}" if fstype == "btrfs" else disp
+                    if clave in vistos:
+                        continue
+                    vistos.add(clave)
+                    montajes.append((disp, punto, fstype))
+        except OSError:
+            pass
+        if not montajes:
+            montajes = [("", r, "") for r in sorted({"/", str(Path.home())})]
+        for disp, ruta, fstype in montajes:
+            try:
+                uso = shutil.disk_usage(ruta)
+            except OSError:
+                continue
+            etiqueta = Path(ruta).name or "Raíz (/)"
+            tipo = "externa/extraíble" if ruta.startswith(("/run/media/", "/media/", "/mnt/")) else "interna"
+            salida.append({
+                "unidad": ruta,
+                "nombre": etiqueta,
+                "tipo": f"{tipo} · {fstype}" if fstype else tipo,
+                "sistema": fstype,
+                "total_gb": round(uso.total / 1e9, 1),
+                "libre_gb": round(uso.free / 1e9, 1),
+                "libre_pct": round(100 * uso.free / uso.total, 1) if uso.total else 0,
+            })
     return salida
 
 
@@ -324,25 +357,108 @@ class CajaDeHerramientas:
 
     # --- archivos
 
-    def h_leer_archivo(self, ruta: str) -> Resultado:
+    def h_leer_archivo(self, ruta: str, inicio: int | None = None, fin: int | None = None) -> Resultado:
         chequeo = politica.revisar_ruta(ruta, excluidas=self.config.unidades_excluidas)
         if not chequeo.ok:
             return Resultado(f"No puedo leer esa ruta: {chequeo.motivo}", "archivo")
         if not self.config.agente_auto_lectura:
-            return self._proponer(f"Leer el archivo {ruta}", lambda: self._leer_archivo(chequeo.ruta))
-        return self._leer_archivo(chequeo.ruta)
+            return self._proponer(f"Leer el archivo {ruta}", lambda: self._leer_archivo(chequeo.ruta, inicio, fin))
+        return self._leer_archivo(chequeo.ruta, inicio, fin)
 
-    def _leer_archivo(self, ruta: Path) -> Resultado:
+    def _leer_archivo(self, ruta: Path, inicio: int | None = None, fin: int | None = None) -> Resultado:
         if not ruta.is_file():
             return Resultado("No existe ese archivo.", "archivo")
-        if ruta.stat().st_size > self.config.max_file_bytes:
-            return Resultado(f"El archivo pesa más de {self.config.max_file_bytes} bytes; léelo por partes.", "archivo")
+        if inicio is None and fin is None and ruta.stat().st_size > self.config.max_file_bytes:
+            return Resultado(
+                f"El archivo pesa más de {self.config.max_file_bytes} bytes; pasa inicio y fin (p. ej. inicio=1, fin=200).",
+                "archivo",
+            )
         with open(ruta, "rb") as f:
-            datos = f.read(self.config.max_file_bytes)
-        if b"\x00" in datos[:4096]:
-            return Resultado("Es un archivo binario; no lo leo como texto.", "archivo")
+            muestra = f.read(4096)
+            if b"\x00" in muestra:
+                return Resultado("Es un archivo binario; no lo leo como texto.", "archivo")
+            f.seek(0)
+            datos = f.read(max(self.config.max_file_bytes, 2_000_000) if (inicio or fin) else self.config.max_file_bytes)
         self.leyo_privado = True
-        return Resultado(datos.decode("utf-8", errors="replace"), f"archivo {ruta}")
+        texto = datos.decode("utf-8", errors="replace")
+        if inicio is not None or fin is not None:
+            lineas = texto.splitlines()
+            ini = max(1, int(inicio or 1))
+            end = min(len(lineas), max(ini, int(fin or (ini + 199))))
+            bloque = "\n".join(f"{i}: {lineas[i - 1]}" for i in range(ini, end + 1))
+            return Resultado(f"[Líneas {ini}-{end} de {len(lineas)}]\n{bloque[: self.config.max_file_bytes]}", f"archivo {ruta}")
+        return Resultado(texto, f"archivo {ruta}")
+
+    def h_buscar_codigo(self, patron: str, carpeta: str = ".") -> Resultado:
+        patron = (patron or "").strip()
+        if not patron:
+            return Resultado("Indica el texto o patrón a buscar.", "codigo")
+        chequeo = politica.revisar_ruta(carpeta, excluidas=self.config.unidades_excluidas)
+        if not chequeo.ok:
+            return Resultado(f"No puedo buscar en esa ruta: {chequeo.motivo}", "codigo")
+        raiz = chequeo.ruta
+        if not raiz.exists():
+            return Resultado("No existe esa carpeta o archivo.", "codigo")
+        from .memoria import CARPETAS_OMITIDAS, EXT_TEXTO
+
+        try:
+            rx = re.compile(patron, re.IGNORECASE)
+        except re.error:
+            rx = re.compile(re.escape(patron), re.IGNORECASE)
+
+        hallazgos: list[str] = []
+        archivos_iter = [raiz] if raiz.is_file() else (
+            Path(actual) / n
+            for actual, dirs, nombres in os.walk(raiz)
+            if not dirs.__setitem__(slice(None), [d for d in dirs if not d.startswith(".") and d.lower() not in CARPETAS_OMITIDAS])
+            for n in nombres
+        )
+        for p in archivos_iter:
+            if len(hallazgos) >= 60:
+                break
+            if p.suffix.lower() not in EXT_TEXTO and p.name.lower() not in ("dockerfile", "makefile"):
+                continue
+            try:
+                if p.stat().st_size > 1_500_000:
+                    continue
+                for idx, linea in enumerate(p.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
+                    if rx.search(linea):
+                        rel = p.relative_to(raiz) if raiz.is_dir() else p.name
+                        hallazgos.append(f"{rel}:{idx}: {linea.strip()[:180]}")
+                        if len(hallazgos) >= 60:
+                            break
+            except OSError:
+                continue
+        self.leyo_privado = True
+        return Resultado("\n".join(hallazgos) if hallazgos else f"Sin coincidencias para «{patron}».", f"buscar {patron}")
+
+    def h_editar_archivo(self, ruta: str, buscar: str, reemplazar: str) -> Resultado:
+        import difflib
+
+        chequeo = politica.revisar_ruta(ruta, escribir=True, excluidas=self.config.unidades_excluidas)
+        if not chequeo.ok:
+            return Resultado(f"No puedo editar ahí: {chequeo.motivo}", "archivo")
+        if not chequeo.ruta.is_file():
+            return Resultado("No existe ese archivo para editar.", "archivo")
+        actual = chequeo.ruta.read_text(encoding="utf-8", errors="replace")
+        if not buscar or buscar not in actual:
+            return Resultado("El fragmento exacto «buscar» no aparece en el archivo; léelo primero.", "archivo")
+        nuevo = actual.replace(buscar, reemplazar, 1)
+        diff = "".join(
+            difflib.unified_diff(
+                actual.splitlines(keepends=True),
+                nuevo.splitlines(keepends=True),
+                fromfile=f"a/{chequeo.ruta.name}",
+                tofile=f"b/{chequeo.ruta.name}",
+                n=2,
+            )
+        )[:900]
+        solo_clic = chequeo.confirmar or bool(self.skills and self.skills.contiene(chequeo.ruta))
+        return self._proponer(
+            f"Editar {chequeo.ruta}\n\n{diff}",
+            lambda: self._escribir(ruta, nuevo),
+            solo_clic=solo_clic,
+        )
 
     def h_listar(self, ruta: str) -> Resultado:
         chequeo = politica.revisar_ruta(ruta, excluidas=self.config.unidades_excluidas)

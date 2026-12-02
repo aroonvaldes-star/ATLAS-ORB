@@ -619,7 +619,7 @@ def es_gguf(ruta: Path) -> bool:
 
 
 class MotorOllama(Motor):
-    """Habla con un Ollama local (el servicio ya corre solo): sin binarios ni .gguf que administrar."""
+    """Habla con Ollama local; si estaba apagado lo levanta solo y elige un modelo disponible."""
 
     nombre = "ollama"
 
@@ -630,18 +630,68 @@ class MotorOllama(Motor):
         self.vision = False
         self.metricas: dict = {}
 
-    def disponible(self) -> bool:
+    def _listar_modelos(self) -> list[str] | None:
         try:
             with urllib.request.urlopen(self.endpoint + "/api/tags", timeout=1.5) as r:
                 if r.status != 200:
-                    return False
-                nombres = [m.get("name", "") for m in json.load(r).get("models", [])]
+                    return None
+                return [m.get("name", "") for m in json.load(r).get("models", []) if m.get("name")]
         except (urllib.error.URLError, OSError, ValueError):
+            return None
+
+    def _auto_arrancar(self) -> list[str] | None:
+        if os.environ.get("ATLAS_HOME") or ":11434" not in self.endpoint:
+            return None
+        bin_ollama = shutil.which("ollama")
+        if not bin_ollama:
+            return None
+        env = dict(os.environ)
+        if "OLLAMA_MODELS" not in env and Path("/mnt/ia_modelos/ollama/blobs").is_dir():
+            env["OLLAMA_MODELS"] = "/mnt/ia_modelos/ollama"
+        try:
+            subprocess.Popen(
+                [bin_ollama, "serve"],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                env=env,
+                start_new_session=True,
+                creationflags=0x08000000 if sys.platform == "win32" else 0,
+            )
+        except OSError:
+            return None
+        for _ in range(32):
+            time.sleep(0.25)
+            nombres = self._listar_modelos()
+            if nombres is not None:
+                return nombres
+        return None
+
+    def disponible(self) -> bool:
+        nombres = self._listar_modelos()
+        if nombres is None:
+            nombres = self._auto_arrancar()
+        if not nombres:
             return False
         base = self.modelo.split(":")[0]
-        return any(n == self.modelo or n.split(":")[0] == base for n in nombres)
+        for n in nombres:
+            if n == self.modelo or n.split(":")[0] == base:
+                return True
+        # Si el alias principal no está pero sí hay otros modelos en Ollama, toma el mejor disponible.
+        candidatos = [n for n in nombres if "embed" not in n.lower()]
+        if candidatos:
+            for pref in ("atlas", "nemotron", "qwen", "deepseek", "llama"):
+                for c in candidatos:
+                    if pref in c.lower():
+                        self.modelo = c
+                        return True
+            self.modelo = candidatos[0]
+            return True
+        return False
 
     def chat(self, mensajes, al_token=None, temperatura=0.6, max_tokens=1024) -> str:
+        if self._listar_modelos() is None:
+            self.disponible()
         cuerpo = json.dumps({
             "model": self.modelo,
             "messages": [{"role": m.get("role", "user"), "content": str(m.get("content", ""))} for m in mensajes],

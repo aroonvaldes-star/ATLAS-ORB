@@ -16,9 +16,11 @@ HERRAMIENTAS_DOC = """Herramientas (una por paso):
 - buscar_memoria {"consulta": "..."}: busca en tus recuerdos, lo aprendido y el contenido de los archivos del usuario.
 - buscar_archivos {"nombre": "..."}: encuentra archivos del usuario por nombre.
 - analizar_carpeta {"ruta": "..."}: estructura, tipos y archivos clave de una carpeta (para entender un proyecto).
-- leer_archivo {"ruta": "..."} / listar {"ruta": "..."}: archivos del usuario.
+- buscar_codigo {"patron": "...", "carpeta": "..."}: busca texto o expresiones en archivos de código de una carpeta.
+- leer_archivo {"ruta": "...", "inicio": 1, "fin": 200} / listar {"ruta": "..."}: archivos del usuario.
 - ver_pantalla {"pregunta": "..."}: mira lo que el usuario tiene en pantalla ahora.
-- escribir_archivo {"ruta": "...", "contenido": "..."}: propone escribir (el usuario confirma).
+- editar_archivo {"ruta": "...", "buscar": "...", "reemplazar": "..."}: propone cambiar un fragmento exacto (muestra diff y confirma).
+- escribir_archivo {"ruta": "...", "contenido": "..."}: propone escribir archivo completo (el usuario confirma).
 - orden {"orden": "...", "carpeta": "..."}: una orden sin shell (git, dotnet...). Lo que cambia cosas se confirma.
 - calcular {"expresion": "..."}
 - nota {"texto": "..."} / tarea {"texto": "...", "fecha": "AAAA-MM-DD"}
