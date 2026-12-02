@@ -113,6 +113,68 @@ def cmd_servidor(a) -> int:
     return 0
 
 
+def cmd_orbe(a) -> int:
+    """Abre o controla el Orbe 3D transparente flotando sobre todo el escritorio."""
+    if getattr(a, "ventana", False) or sys.platform == "win32":
+        a.abrir = True
+        return cmd_servidor(a)
+
+    from .escritorio_linux import ejecutar_escritorio, enviar_accion_escritorio, ruta_socket_control
+
+    if getattr(a, "salir", False):
+        if enviar_accion_escritorio("salir"):
+            print("Orbe de escritorio cerrado.")
+            return 0
+        print("El orbe de escritorio no estaba abierto.")
+        return 0
+    if getattr(a, "esconder", False):
+        if enviar_accion_escritorio("alternar_orbe"):
+            return 0
+    if getattr(a, "libre", False):
+        if enviar_accion_escritorio("vuelo_libre"):
+            return 0
+    if getattr(a, "escribir", False):
+        if enviar_accion_escritorio("alternar_barra"):
+            return 0
+
+    if getattr(a, "foreground", False):
+        return ejecutar_escritorio(getattr(a, "puerto", None))
+
+    # Si ya está corriendo en el escritorio, abre/cierra su barra para escribir
+    if enviar_accion_escritorio("alternar_barra"):
+        print("Orbe activo: alternando barra de escritura.")
+        return 0
+
+    import subprocess
+    import time
+
+    cfg = cargar()
+    cfg.rutas.crear()
+    log_path = cfg.rutas.estado / "escritorio.log"
+    cmd = [sys.executable, "-m", "atlas", "orbe", "--foreground"]
+    if getattr(a, "puerto", None):
+        cmd += ["--puerto", str(a.puerto)]
+
+    with open(log_path, "ab") as log_f:
+        subprocess.Popen(
+            cmd,
+            stdin=subprocess.DEVNULL,
+            stdout=log_f,
+            stderr=log_f,
+            start_new_session=True,
+        )
+
+    sock = ruta_socket_control()
+    for _ in range(50):
+        if sock.exists() and enviar_accion_escritorio("ping"):
+            print("✔ Orbe 3D de ATLAS flotando en tu escritorio (clic en el orbe o en el icono junto al reloj para hablarle).")
+            return 0
+        time.sleep(0.15)
+
+    print(f"Arrancando Orbe de ATLAS en segundo plano (registro en {log_path}).")
+    return 0
+
+
 def _imprimir_eventos(atlas) -> None:
     q = atlas.bus.suscribir()
 
@@ -315,6 +377,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--version", action="version", version=f"ATLAS {__version__}")
     sub = p.add_subparsers(dest="cmd")
 
+    s = sub.add_parser("orbe", aliases=["escritorio"], help="abre el orbe 3D transparente flotando sobre todo el escritorio")
+    s.add_argument("--puerto", type=int)
+    s.add_argument("--foreground", action="store_true", help="mantiene el proceso unido a esta terminal")
+    s.add_argument("--ventana", action="store_true", help="abre en ventana de navegador en vez de superpuesto al escritorio")
+    s.add_argument("--escribir", action="store_true", help="abre o cierra la barra flotante para escribirle")
+    s.add_argument("--esconder", action="store_true", help="esconde o vuelve a mostrar el orbe")
+    s.add_argument("--libre", action="store_true", help="suelta el orbe para que vuelva a flotar libre por las pantallas")
+    s.add_argument("--salir", action="store_true", help="cierra el orbe de escritorio")
+    s.set_defaults(f=cmd_orbe)
+
     s = sub.add_parser("servidor", help="arranca el núcleo y la interfaz del orbe")
     s.add_argument("--puerto", type=int)
     s.add_argument("--abrir", action="store_true", help="abre el orbe en el navegador")
@@ -368,7 +440,7 @@ def main(argv: list[str] | None = None) -> int:
         print("ATLAS no se ejecuta como administrador. Ábrela con tu usuario normal.", file=sys.stderr)
         return 3
     if not getattr(a, "f", None):
-        a = p.parse_args(["servidor", "--abrir"])
+        a = p.parse_args(["orbe"])
     if a.cmd == "modelo" and a.accion == "instalar" and not a.archivo:
         p.error("falta el archivo .gguf")
     return a.f(a)

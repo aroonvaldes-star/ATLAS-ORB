@@ -568,10 +568,21 @@ if (MODO === 'escritorio') {
   const { invoke } = TAURI.core;
   listen('cursor', (e) => orbe.moverCursor(e.payload.x, e.payload.y));
   listen('despertar', () => despertar());
+  let fijadoUsuario = null;
   // Mientras escribes, el orbe y la plática se quedan quietos para que la barra quede pegada debajo.
   listen('barra', (e) => {
-    const p = orbe.posicion();
-    orbe.anclar(Boolean(e.payload), e.payload ? { x: p.x, y: p.y } : null);
+    if (e.payload) {
+      const p = orbe.posicion();
+      orbe.anclar(true, { x: p.x, y: p.y });
+    } else if (fijadoUsuario) {
+      orbe.anclar(true, fijadoUsuario);
+    } else {
+      orbe.anclar(false, null);
+    }
+  });
+  listen('vuelo_libre', () => {
+    fijadoUsuario = null;
+    orbe.anclar(false, null);
   });
   listen('desplazar', (e) => { despertar(); conversacion.scrollBy({ top: Number(e.payload) || 0 }); });
   // Con la rueda o el touchpad encima, la conversación despierta y se desplaza.
@@ -582,11 +593,47 @@ if (MODO === 'escritorio') {
   $('#subir').addEventListener('click', () => { despertar(); conversacion.scrollBy({ top: -conversacion.clientHeight * 0.6, behavior: 'smooth' }); });
   $('#bajar').addEventListener('click', () => { despertar(); conversacion.scrollBy({ top: conversacion.clientHeight * 0.6, behavior: 'smooth' }); });
   listen('hablar', (e) => (e.payload.activo ? empezarGrabacion() : terminarGrabacion()));
-  // Clic en el orbe: abre la barra para escribirle.
+  // Clic en el orbe: abre la barra para escribirle. Arrastrar: lo mueve a cualquier parte de tus pantallas.
   const toque = $('#toque');
   toque.hidden = false;
   $('#halo').hidden = false;
-  toque.addEventListener('click', () => invoke('abrir_barra').catch(() => {}));
+  let arrastre = null;
+  toque.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== 0) return;
+    const p = orbe.posicion();
+    arrastre = { id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, ox: p.x, oy: p.y, movido: false };
+    try { toque.setPointerCapture(ev.pointerId); } catch {}
+  });
+  toque.addEventListener('pointermove', (ev) => {
+    if (!arrastre || ev.pointerId !== arrastre.id) return;
+    const dx = ev.clientX - arrastre.x0, dy = ev.clientY - arrastre.y0;
+    if (!arrastre.movido && Math.hypot(dx, dy) > 8) {
+      arrastre.movido = true;
+      invoke('arrastrando', { activo: true }).catch(() => {});
+    }
+    if (arrastre.movido) {
+      orbe.moverA(arrastre.ox + dx, arrastre.oy + dy);
+    }
+  });
+  const finArrastre = (ev) => {
+    if (!arrastre || ev.pointerId !== arrastre.id) return;
+    const fueArrastre = arrastre.movido;
+    arrastre = null;
+    if (fueArrastre) {
+      const p = orbe.posicion();
+      fijadoUsuario = { x: p.x, y: p.y };
+      orbe.anclar(true, fijadoUsuario);
+      invoke('arrastrando', { activo: false }).catch(() => {});
+    } else {
+      invoke('abrir_barra').catch(() => {});
+    }
+  };
+  toque.addEventListener('pointerup', finArrastre);
+  toque.addEventListener('pointercancel', finArrastre);
+  toque.addEventListener('dblclick', () => {
+    fijadoUsuario = null;
+    orbe.anclar(false, null);
+  });
   toque.addEventListener('mouseenter', () => despertar());  // al pasar sobre el orbe, la plática vuelve y se puede desplazar
   if (!localStorageSeguro('atlas-pista-escritorio')) {
     mensaje('sistema', 'Dame clic para escribirme, o usa Ctrl+Alt+A. Para hablarme, mantén Ctrl+Alt+Espacio.');
