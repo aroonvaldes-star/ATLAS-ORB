@@ -30,6 +30,7 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 const PUERTO: u16 = 8190;
 
 struct Zonas(Mutex<Vec<[f64; 4]>>);
+struct Arrastrando(Mutex<bool>);
 /// Dónde va la barra: justo debajo de la conversación (x, y, ancho en píxeles de la página del orbe).
 struct AnclaBarra(Mutex<Option<[f64; 3]>>);
 struct Nucleo(Mutex<Option<Child>>);
@@ -62,6 +63,13 @@ fn zonas(estado: tauri::State<'_, Zonas>, zonas: Vec<[f64; 4]>) {
 fn anclar_barra(estado: tauri::State<'_, AnclaBarra>, x: f64, y: f64, ancho: f64) {
     if let Ok(mut a) = estado.0.lock() {
         *a = Some([x, y, ancho]);
+    }
+}
+
+#[tauri::command]
+fn arrastrando(estado: tauri::State<'_, Arrastrando>, activo: bool) {
+    if let Ok(mut d) = estado.0.lock() {
+        *d = activo;
     }
 }
 
@@ -224,7 +232,15 @@ fn crear_ventana(app: &AppHandle) -> tauri::Result<()> {
         .focused(false)
         .visible(false)
         .build()?;
-    if let Some(monitor) = ventana.primary_monitor()? {
+    let monitores = ventana.available_monitors().unwrap_or_default();
+    if !monitores.is_empty() {
+        let min_x = monitores.iter().map(|m| m.position().x).min().unwrap_or(0);
+        let min_y = monitores.iter().map(|m| m.position().y).min().unwrap_or(0);
+        let max_x = monitores.iter().map(|m| m.position().x + m.size().width as i32).max().unwrap_or(1920);
+        let max_y = monitores.iter().map(|m| m.position().y + m.size().height as i32).max().unwrap_or(1080);
+        ventana.set_position(tauri::PhysicalPosition::new(min_x, min_y))?;
+        ventana.set_size(tauri::PhysicalSize::new((max_x - min_x).max(1) as u32, (max_y - min_y).max(1) as u32))?;
+    } else if let Some(monitor) = ventana.primary_monitor()? {
         ventana.set_position(*monitor.position())?;
         ventana.set_size(*monitor.size())?;
     }
@@ -273,12 +289,13 @@ fn crear_ventana(app: &AppHandle) -> tauri::Result<()> {
             let x = (c.x - p.x as f64) / escala;
             let y = (c.y - p.y as f64) / escala;
             let _ = w.emit("cursor", serde_json::json!({ "x": x, "y": y }));
-            let dentro = h
-                .state::<Zonas>()
-                .0
-                .lock()
-                .map(|z| z.iter().any(|r| x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]))
-                .unwrap_or(false);
+            let en_arrastre = h.state::<Arrastrando>().0.lock().map(|d| *d).unwrap_or(false);
+            let dentro = en_arrastre
+                || h.state::<Zonas>()
+                    .0
+                    .lock()
+                    .map(|z| z.iter().any(|r| x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]))
+                    .unwrap_or(false);
             if dentro != recibe_clics {
                 recibe_clics = dentro;
                 let _ = w.set_ignore_cursor_events(!dentro);
@@ -298,6 +315,7 @@ fn main() {
 
     let app = tauri::Builder::default()
         .manage(Zonas(Mutex::new(Vec::new())))
+        .manage(Arrastrando(Mutex::new(false)))
         .manage(AnclaBarra(Mutex::new(None)))
         .manage(Nucleo(Mutex::new(None)))
         .plugin(
@@ -314,7 +332,7 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![zonas, anclar_barra, abrir_barra, cerrar_barra, desplazar])
+        .invoke_handler(tauri::generate_handler![zonas, arrastrando, anclar_barra, abrir_barra, cerrar_barra, desplazar])
         .setup(move |app| {
             let handle = app.handle().clone();
             arrancar_nucleo(&handle);
