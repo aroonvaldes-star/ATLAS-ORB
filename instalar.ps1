@@ -1,25 +1,25 @@
-# Instalador de NOVA para Windows 10/11 (x64), sin permisos de administrador.
+# Instalador de ATLAS para Windows 10/11 (x64), sin permisos de administrador.
 # Archivo solo en ASCII a proposito: asi Windows PowerShell lo lee bien sin importar la codificacion.
 #
 # Que hace:
 #   1. Busca Python 3.11+ (si falta, lo instala para tu usuario con winget).
-#   2. Crea un entorno propio en %LOCALAPPDATA%\NOVA\venv e instala NOVA.
-#   3. Descarga llama.cpp (CUDA 12 si tienes NVIDIA, si no Vulkan) a %LOCALAPPDATA%\NOVA\llama.
-#   4. Descarga el modelo (Qwen3 4B Instruct, Q4_K_M, unos 2.5 GB) a %LOCALAPPDATA%\NOVA\models,
+#   2. Crea un entorno propio en %LOCALAPPDATA%\ATLAS\venv e instala ATLAS.
+#   3. Descarga llama.cpp (CUDA 12 si tienes NVIDIA, si no Vulkan) a %LOCALAPPDATA%\ATLAS\llama.
+#   4. Descarga el modelo (Qwen3 4B Instruct, Q4_K_M, unos 2.5 GB) a %LOCALAPPDATA%\ATLAS\models,
 #      y el modelo con vista (Qwen3-VL 4B Instruct + su proyector, unos 3.3 GB) para ver tu pantalla.
 #   5. Descarga el oido (whisper.cpp + modelo small) y la voz (Piper + voz es_MX).
 #   6. Baja el orbe libre de escritorio (si la carpeta esta conectada con GitHub) y crea los accesos
-#      "NOVA" (orbe libre, Ctrl+Alt+N) y "NOVA en ventana" en el menu Inicio y el escritorio.
-#   7. Corre `nova diagnostico` y abre NOVA.
+#      "ATLAS" (orbe libre, Ctrl+Alt+N) y "ATLAS en ventana" en el menu Inicio y el escritorio.
+#   7. Corre `atlas diagnostico` y abre ATLAS.
 #
 # Puedes volver a ejecutarlo: lo que ya esta descargado y verificado no se baja otra vez.
 #
 # Opciones:
 #   -Motor cuda|vulkan|cpu   fuerza una variante de llama.cpp (por defecto la detecta)
 #   -SinModelo               no descarga el modelo
-#   -SinVista                no descarga el modelo con vista (NOVA leera tu pantalla solo con OCR)
+#   -SinVista                no descarga el modelo con vista (ATLAS leera tu pantalla solo con OCR)
 #   -SinVoz                  no descarga whisper.cpp ni Piper
-#   -SinAbrir                no abre NOVA al terminar
+#   -SinAbrir                no abre ATLAS al terminar
 
 param(
     [ValidateSet('auto', 'cuda', 'vulkan', 'cpu')][string]$Motor = 'auto',
@@ -34,10 +34,10 @@ $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $Raiz = $PSScriptRoot
-$Datos = Join-Path $env:LOCALAPPDATA 'NOVA'
+$Datos = Join-Path $env:LOCALAPPDATA 'ATLAS'
 $Venv = Join-Path $Datos 'venv'
 $Descargas = Join-Path $Datos 'descargas'
-$Agente = @{ 'User-Agent' = 'NOVA-instalador' }
+$Agente = @{ 'User-Agent' = 'ATLAS-instalador' }
 . (Join-Path $Raiz 'escritorio.ps1')
 
 function Paso($texto) { Write-Host "`n== $texto" -ForegroundColor Cyan }
@@ -48,11 +48,11 @@ function Aviso($texto) { Write-Host "   !   $texto" -ForegroundColor Yellow }
 
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    Write-Host 'NOVA se instala y se usa con tu usuario normal, no como administrador.' -ForegroundColor Red
+    Write-Host 'ATLAS se instala y se usa con tu usuario normal, no como administrador.' -ForegroundColor Red
     Write-Host 'Cierra esta ventana y vuelve a abrir instalar.bat con doble clic (sin "Ejecutar como administrador").'
     exit 1
 }
-if (-not [Environment]::Is64BitOperatingSystem) { throw 'NOVA necesita Windows de 64 bits.' }
+if (-not [Environment]::Is64BitOperatingSystem) { throw 'ATLAS necesita Windows de 64 bits.' }
 New-Item -ItemType Directory -Force -Path $Datos, $Descargas | Out-Null
 
 # ---------------------------------------------------------------- utilidades
@@ -88,7 +88,7 @@ function Descargar($Url, $Destino, $Sha256 = $null) {
     for ($i = 1; $i -le 3; $i++) {
         try {
             if ($curl) {
-                & $curl.Source -L --fail --retry 3 --retry-delay 3 -C - -A 'NOVA-instalador' -o $parcial $Url
+                & $curl.Source -L --fail --retry 3 --retry-delay 3 -C - -A 'ATLAS-instalador' -o $parcial $Url
                 if ($LASTEXITCODE -ne 0) { throw "curl salio con $LASTEXITCODE" }
             } else {
                 Invoke-WebRequest -Uri $Url -OutFile $parcial -Headers $Agente -UseBasicParsing
@@ -122,7 +122,7 @@ function Ultima-Version($Repo, $Patron) {
             Aviso "GitHub no respondio bien (intento $i de 3): $($_.Exception.Message)"
             $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
             if ($curl) {
-                $texto = & $curl.Source -sSL --retry 3 -A 'NOVA-instalador' $url
+                $texto = & $curl.Source -sSL --retry 3 -A 'ATLAS-instalador' $url
                 if ($LASTEXITCODE -eq 0 -and $texto) { $versiones = ($texto -join "`n") | ConvertFrom-Json }
             }
             if (-not $versiones) { Start-Sleep -Seconds (3 * $i) }
@@ -185,23 +185,23 @@ Bien "Python: $($python -join ' ')"
 
 # ------------------------------------------------------------- 2. Entorno
 
-# Si NOVA esta abierta, sus programas tienen tomados los archivos que vamos a reemplazar.
-$abiertos = Get-Process -Name 'llama-server', 'whisper-cli', 'piper', 'pythonw', 'python', 'nova-escritorio' -ErrorAction SilentlyContinue |
+# Si ATLAS esta abierta, sus programas tienen tomados los archivos que vamos a reemplazar.
+$abiertos = Get-Process -Name 'llama-server', 'whisper-cli', 'piper', 'pythonw', 'python', 'atlas-escritorio' -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -and $_.Path.StartsWith($Datos, [StringComparison]::OrdinalIgnoreCase) }
 if ($abiertos) {
-    Aviso 'NOVA estaba abierta; la cierro para poder actualizarla.'
+    Aviso 'ATLAS estaba abierta; la cierro para poder actualizarla.'
     $abiertos | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 2
 }
 
-Paso 'Entorno de NOVA'
+Paso 'Entorno de ATLAS'
 $py = Join-Path $Venv 'Scripts\python.exe'
 $restoPy = @($python | Select-Object -Skip 1)
 if (-not (Test-Path $py)) { & $python[0] @restoPy -m venv $Venv; if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear el entorno de Python.' } }
 & $py -m pip install --disable-pip-version-check -q --upgrade pip
 & $py -m pip install --disable-pip-version-check -q -e "$Raiz[completo]"
-if ($LASTEXITCODE -ne 0) { throw 'No se pudo instalar NOVA con pip.' }
-Bien "NOVA instalada en $Venv (codigo en $Raiz; no muevas esta carpeta)"
+if ($LASTEXITCODE -ne 0) { throw 'No se pudo instalar ATLAS con pip.' }
+Bien "ATLAS instalada en $Venv (codigo en $Raiz; no muevas esta carpeta)"
 
 # ---------------------------------------------------------- 3. llama.cpp
 
@@ -288,13 +288,13 @@ if (-not $SinModelo -and -not $SinVista) {
             $nombreModelo = Split-Path $gguf -Leaf
             Write-Host "   Modelo con vista: $nombreModelo de $repo (unos 3.3 GB con su proyector; puede tardar)"
             Descargar "$base/$gguf" (Join-Path $modelos $nombreModelo) (Huella-HuggingFace "$base/$gguf")
-            # El proyector se guarda con el nombre del modelo para que NOVA sepa que van juntos.
+            # El proyector se guarda con el nombre del modelo para que ATLAS sepa que van juntos.
             $tipo = if ($proy -match 'Q8_0') { 'Q8_0' } else { 'F16' }
             $nombreProy = 'mmproj-' + [IO.Path]::GetFileNameWithoutExtension($nombreModelo) + "-$tipo.gguf"
             Descargar "$base/$proy" (Join-Path $modelos $nombreProy) (Huella-HuggingFace "$base/$proy")
-            Bien 'NOVA ya puede ver imagenes y tu pantalla'
+            Bien 'ATLAS ya puede ver imagenes y tu pantalla'
         }
-    } catch { Aviso "No se instalo la vista: $_. NOVA igual puede leer el texto de tu pantalla (OCR de Windows)." }
+    } catch { Aviso "No se instalo la vista: $_. ATLAS igual puede leer el texto de tu pantalla (OCR de Windows)." }
 }
 
 # ------------------------------------------------------------------- 5. Voz
@@ -312,7 +312,7 @@ if (-not $SinVoz) {
         $urlW = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin'
         Descargar $urlW (Join-Path $dirW 'ggml-small.bin') (Huella-HuggingFace $urlW)
         Bien "whisper.cpp $($whisper.tag_name) listo"
-    } catch { Aviso "No se instalo el oido: $_. NOVA funciona sin el (solo texto)." }
+    } catch { Aviso "No se instalo el oido: $_. ATLAS funciona sin el (solo texto)." }
 
     Paso 'Voz (Piper)'
     try {
@@ -333,7 +333,7 @@ if (-not $SinVoz) {
         }
         if (-not $voz) { throw 'no encontre una voz es_MX' }
         if ($voz -ne 'es_MX-claude-high.onnx') {
-            $cfgDir = Join-Path $env:APPDATA 'NOVA'
+            $cfgDir = Join-Path $env:APPDATA 'ATLAS'
             New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null
             $cfg = Join-Path $cfgDir 'config.json'
             $actual = @{}
@@ -342,7 +342,7 @@ if (-not $SinVoz) {
             $actual | ConvertTo-Json | Set-Content $cfg -Encoding UTF8
         }
         Bien "Piper con la voz $voz"
-    } catch { Aviso "No se instalo la voz: $_. NOVA funciona sin ella (solo texto)." }
+    } catch { Aviso "No se instalo la voz: $_. ATLAS funciona sin ella (solo texto)." }
 }
 
 # ------------------------------------------------------------ 6. Accesos
@@ -352,28 +352,28 @@ $pyw = Join-Path $Venv 'Scripts\pythonw.exe'
 $exeEscritorio = Obtener-Escritorio $Raiz $Datos
 Crear-Accesos $Raiz $Datos $exeEscritorio
 if ($exeEscritorio) {
-    Bien 'NOVA libre en tu escritorio (menu Inicio y escritorio, Ctrl+Alt+N) y "NOVA en ventana"'
+    Bien 'ATLAS libre en tu escritorio (menu Inicio y escritorio, Ctrl+Alt+N) y "ATLAS en ventana"'
 } else {
-    Bien 'NOVA en el menu Inicio y en el escritorio (atajo: Ctrl+Alt+N)'
+    Bien 'ATLAS en el menu Inicio y en el escritorio (atajo: Ctrl+Alt+N)'
     Aviso 'El orbe libre de escritorio llega cuando la carpeta esta conectada con GitHub (ver PRUEBA-WINDOWS.md).'
 }
 
 # ---------------------------------------------------------- 7. Diagnostico
 
-Paso 'Revision del equipo (nova diagnostico)'
+Paso 'Revision del equipo (atlas diagnostico)'
 $env:PYTHONIOENCODING = 'utf-8'
-& $py -m nova diagnostico
+& $py -m atlas diagnostico
 $fallas = $LASTEXITCODE
 
 if (-not $SinAbrir) {
-    Paso 'Abriendo NOVA'
+    Paso 'Abriendo ATLAS'
     if ($exeEscritorio) { Start-Process -FilePath $exeEscritorio -WorkingDirectory $Raiz }
-    else { Start-Process -FilePath $pyw -ArgumentList '-m nova servidor --abrir' -WorkingDirectory $Raiz }
+    else { Start-Process -FilePath $pyw -ArgumentList '-m atlas servidor --abrir' -WorkingDirectory $Raiz }
 }
 Write-Host ''
 if ($fallas -eq 0) {
-    Write-Host 'Listo. NOVA esta instalada.' -ForegroundColor Green
+    Write-Host 'Listo. ATLAS esta instalada.' -ForegroundColor Green
 } else {
-    Write-Host 'NOVA quedo instalada, pero el diagnostico encontro cosas por arreglar (las marcadas con X).' -ForegroundColor Yellow
+    Write-Host 'ATLAS quedo instalada, pero el diagnostico encontro cosas por arreglar (las marcadas con X).' -ForegroundColor Yellow
 }
 Write-Host "Reporte: $(Join-Path $Datos 'estado\diagnostico.txt')"

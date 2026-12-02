@@ -1,16 +1,16 @@
-# OmniRoute para NOVA: un enrutador de cerebros grandes que corre en tu propia PC, sin administrador.
+# OmniRoute para ATLAS: un enrutador de cerebros grandes que corre en tu propia PC, sin administrador.
 # Archivo solo en ASCII a proposito, igual que instalar.ps1.
 #
 # Que hace:
-#   1. Baja Node 24 (oficial, verificado con SHA256) a %LOCALAPPDATA%\NOVA\node.
-#   2. Instala OmniRoute (version fija) en %LOCALAPPDATA%\NOVA\omniroute con sus datos en
-#      %LOCALAPPDATA%\NOVA\omniroute-datos.
+#   1. Baja Node 24 (oficial, verificado con SHA256) a %LOCALAPPDATA%\ATLAS\node.
+#   2. Instala OmniRoute (version fija) en %LOCALAPPDATA%\ATLAS\omniroute con sus datos en
+#      %LOCALAPPDATA%\ATLAS\omniroute-datos.
 #   3. Lo deja escuchando SOLO en 127.0.0.1 (nadie de tu red puede usar tus cuotas), con secretos
-#      propios, contrasena del panel al azar y una clave solo para NOVA.
-#   4. Si NOVA ya usaba Groq, le pasa esa clave a OmniRoute. Te deja agregar otras claves gratis
+#      propios, contrasena del panel al azar y una clave solo para ATLAS.
+#   4. Si ATLAS ya usaba Groq, le pasa esa clave a OmniRoute. Te deja agregar otras claves gratis
 #      (se escriben aqui, nunca en un chat).
-#   5. Apunta el cerebro grande de NOVA a OmniRoute con el modelo "auto": si un proveedor se agota,
-#      OmniRoute cambia solo a otro, y NOVA anota en su auditoria quien contesto cada vez.
+#   5. Apunta el cerebro grande de ATLAS a OmniRoute con el modelo "auto": si un proveedor se agota,
+#      OmniRoute cambia solo a otro, y ATLAS anota en su auditoria quien contesto cada vez.
 #
 # Puedes volver a ejecutarlo: lo que ya esta no se baja otra vez y tus claves se conservan.
 #
@@ -25,14 +25,14 @@ $ProgressPreference = 'SilentlyContinue'
 
 $VersionOmni = '3.8.52'
 $Puerto = 20128
-$Datos = Join-Path $env:LOCALAPPDATA 'NOVA'
+$Datos = Join-Path $env:LOCALAPPDATA 'ATLAS'
 $NodeDir = Join-Path $Datos 'node'
 $Omni = Join-Path $Datos 'omniroute'
 $OmniDatos = Join-Path $Datos 'omniroute-datos'
 $Estado = Join-Path $Datos 'estado'
 $Descargas = Join-Path $Datos 'descargas'
-$ConfigNova = Join-Path $env:APPDATA 'NOVA'
-$Agente = @{ 'User-Agent' = 'NOVA-instalador' }
+$ConfigAtlas = Join-Path $env:APPDATA 'ATLAS'
+$Agente = @{ 'User-Agent' = 'ATLAS-instalador' }
 # Paquetes de OmniRoute que necesitan correr su paso de instalacion (lista de su README para la 3.8.52).
 $PermitirScripts = 'omniroute,keytar,onnxruntime-node,@parcel/watcher,@swc/core,protobufjs,esbuild'
 
@@ -47,7 +47,7 @@ if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) 
     Write-Host 'Cierra esta ventana y vuelve a abrir omniroute.bat con doble clic.'
     exit 1
 }
-New-Item -ItemType Directory -Force -Path $Datos, $OmniDatos, $Estado, $Descargas, $ConfigNova | Out-Null
+New-Item -ItemType Directory -Force -Path $Datos, $OmniDatos, $Estado, $Descargas, $ConfigAtlas | Out-Null
 
 function Descargar($Url, $Destino, $Sha256) {
     if ((Test-Path $Destino) -and (Get-FileHash $Destino -Algorithm SHA256).Hash.ToLower() -eq $Sha256) { return }
@@ -55,7 +55,7 @@ function Descargar($Url, $Destino, $Sha256) {
     Write-Host "   ... descargando $(Split-Path $Destino -Leaf)"
     $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
     if ($curl) {
-        & $curl.Source -L --fail --retry 3 --retry-delay 3 -s -S -A 'NOVA-instalador' -o $parcial $Url
+        & $curl.Source -L --fail --retry 3 --retry-delay 3 -s -S -A 'ATLAS-instalador' -o $parcial $Url
         if ($LASTEXITCODE -ne 0) { throw "No pude descargar $Url (curl salio con $LASTEXITCODE)" }
     } else {
         Invoke-WebRequest -Uri $Url -OutFile $parcial -Headers $Agente -UseBasicParsing
@@ -189,7 +189,7 @@ $Cli = Join-Path $Omni 'node_modules\omniroute\bin\omniroute.mjs'
 $paquete = Join-Path $Omni 'node_modules\omniroute\package.json'
 $instalada = if (Test-Path $paquete) { (Get-Content $paquete -Raw | ConvertFrom-Json).version } else { '' }
 if ($instalada -ne $VersionOmni) {
-    # Si NOVA ya lo tenia prendido, lo apago para poder reemplazar sus archivos.
+    # Si ATLAS ya lo tenia prendido, lo apago para poder reemplazar sus archivos.
     Get-Process -Name 'node' -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -and $_.Path.StartsWith($NodeDir, [StringComparison]::OrdinalIgnoreCase) } |
         Stop-Process -Force -ErrorAction SilentlyContinue
@@ -238,46 +238,46 @@ Guardar-Env $archivoEnv $envOmni
 $contrasenaPanel = $envOmni['INITIAL_PASSWORD']
 Bien 'Escucha solo en 127.0.0.1, con secretos propios'
 
-# ------------------------------------------------------- 4. Config de NOVA
+# ------------------------------------------------------- 4. Config de ATLAS
 
-$archivoNova = $null
+$archivoAtlas = $null
 foreach ($n in 'config.json', 'config.json.txt', 'config.txt') {
-    $f = Join-Path $ConfigNova $n
-    if (Test-Path $f) { $archivoNova = $f; break }
+    $f = Join-Path $ConfigAtlas $n
+    if (Test-Path $f) { $archivoAtlas = $f; break }
 }
-if (-not $archivoNova) { $archivoNova = Join-Path $ConfigNova 'config.json' }
+if (-not $archivoAtlas) { $archivoAtlas = Join-Path $ConfigAtlas 'config.json' }
 $cfg = $null
-if (Test-Path $archivoNova) {
-    $texto = [IO.File]::ReadAllText($archivoNova).Trim([char]0xFEFF)
+if (Test-Path $archivoAtlas) {
+    $texto = [IO.File]::ReadAllText($archivoAtlas).Trim([char]0xFEFF)
     if ($texto.Trim()) {
         try { $cfg = $texto | ConvertFrom-Json }
-        catch { throw "Tu $archivoNova tiene un error y no lo quiero romper mas. Corrigelo (o borralo) y vuelve a abrir omniroute.bat." }
+        catch { throw "Tu $archivoAtlas tiene un error y no lo quiero romper mas. Corrigelo (o borralo) y vuelve a abrir omniroute.bat." }
     }
 }
 if (-not $cfg) { $cfg = New-Object PSObject }
 function Valor($nombre) { if ($cfg.PSObject.Properties.Name -contains $nombre) { return [string]$cfg.$nombre }; return '' }
 
-# ------------------------------------------------------- 5. Clave para NOVA
+# ------------------------------------------------------- 5. Clave para ATLAS
 
-Paso 'Clave para que solo NOVA lo use'
-$claveNova = Valor 'cerebro_clave'
+Paso 'Clave para que solo ATLAS lo use'
+$claveAtlas = Valor 'cerebro_clave'
 $yaApuntaba = (Valor 'cerebro_endpoint') -match "^http://(127\.0\.0\.1|localhost):$Puerto/v1/?$"
-if (-not ($yaApuntaba -and $claveNova -and $envOmni['REQUIRE_API_KEY'] -eq 'true')) {
+if (-not ($yaApuntaba -and $claveAtlas -and $envOmni['REQUIRE_API_KEY'] -eq 'true')) {
     $envOmni['REQUIRE_API_KEY'] = 'false'
     Guardar-Env $archivoEnv $envOmni
     Apagar-Omni
     Arrancar-Omni
-    $r = Omni-Api @('api-keys', 'post-api-keys') '{"name":"NOVA"}'
-    $claveNova = $null
-    if ($r.Salida -match '"(?:key|apiKey|value|token)"\s*:\s*"([^"]{16,})"') { $claveNova = $Matches[1] }
-    if ($claveNova) {
+    $r = Omni-Api @('api-keys', 'post-api-keys') '{"name":"ATLAS"}'
+    $claveAtlas = $null
+    if ($r.Salida -match '"(?:key|apiKey|value|token)"\s*:\s*"([^"]{16,})"') { $claveAtlas = $Matches[1] }
+    if ($claveAtlas) {
         $envOmni['REQUIRE_API_KEY'] = 'true'
         Guardar-Env $archivoEnv $envOmni
         Bien 'Creada; OmniRoute ya no contesta a nadie sin ella'
     } else {
         Aviso 'No pude crear la clave automaticamente; OmniRoute queda abierto solo para esta PC.'
         Aviso ("Respuesta: " + (Sin-Ruido $r))
-        $claveNova = ''
+        $claveAtlas = ''
     }
     Apagar-Omni
 } else {
@@ -310,25 +310,25 @@ if (-not $SinPreguntas) {
 $lista = Omni @('keys', 'list')
 Write-Host ($lista.Salida.Trim() -replace '(?m)^', '   ')
 
-# ------------------------------------------------------- 7. NOVA apunta a OmniRoute
+# ------------------------------------------------------- 7. ATLAS apunta a OmniRoute
 
-Paso 'NOVA usa OmniRoute como cerebro grande'
-if ((Test-Path $archivoNova) -and -not $yaApuntaba) { Copy-Item $archivoNova "$archivoNova.antes-omniroute" -Force }
+Paso 'ATLAS usa OmniRoute como cerebro grande'
+if ((Test-Path $archivoAtlas) -and -not $yaApuntaba) { Copy-Item $archivoAtlas "$archivoAtlas.antes-omniroute" -Force }
 foreach ($par in @(
         @('cerebro_endpoint', "http://127.0.0.1:$Puerto/v1"),
-        @('cerebro_clave', $claveNova),
+        @('cerebro_clave', $claveAtlas),
         @('cerebro_api_modelo', 'auto'),
         @('cerebro_modelo', 'OmniRoute (auto)'),
         @('cerebro_auto', $true))) {
     $cfg | Add-Member -NotePropertyName $par[0] -NotePropertyValue $par[1] -Force
 }
-[IO.File]::WriteAllText($archivoNova, ($cfg | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding $false))
-Bien "Listo en $archivoNova (la anterior quedo en .antes-omniroute)"
+[IO.File]::WriteAllText($archivoAtlas, ($cfg | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding $false))
+Bien "Listo en $archivoAtlas (la anterior quedo en .antes-omniroute)"
 
 Arrancar-Omni
 
 # El modelo "auto" tambien usaria servicios sin clave (paginas de prueba, navegadores automaticos,
-# CLIs de otros). NOVA solo debe usar los proveedores a los que tu les diste clave oficial.
+# CLIs de otros). ATLAS solo debe usar los proveedores a los que tu les diste clave oficial.
 Paso 'Solo tus proveedores'
 $sinClave = '["devin-cli-agentic","duckduckgo-web","cloudflare-playground","veoaifree-web","auggie","zcode","codex-app-server","uncloseai","aihorde"]'
 $r = Omni-Api @('settings', 'patch-api-settings') ('{"blockedProviders":' + $sinClave + ',"excludeTosAvoid":true}')
@@ -340,4 +340,4 @@ if ($nuevo) { [IO.File]::WriteAllText($archivoPanel, "Panel de OmniRoute: http:/
 Write-Host ''
 Write-Host "Listo. Panel de OmniRoute (auditoria completa, cuotas, proveedores): http://127.0.0.1:$Puerto" -ForegroundColor Green
 if (Test-Path $archivoPanel) { Write-Host "La contrasena del panel esta en $archivoPanel (cambiala ahi en Settings > Security)." }
-Write-Host 'NOVA lo prende sola cada vez que abre. Preguntale "quien contesto" para ver que modelo respondio.'
+Write-Host 'ATLAS lo prende sola cada vez que abre. Preguntale "quien contesto" para ver que modelo respondio.'

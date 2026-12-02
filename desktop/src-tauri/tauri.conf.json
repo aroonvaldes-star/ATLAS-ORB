@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "NOVA",
-  "version": "1.4.0",
-  "identifier": "mx.nova.asistente",
+  "productName": "ATLAS",
+  "version": "2.0.0",
+  "identifier": "mx.atlas.asistente",
   "build": {
     "frontendDist": "../../ui"
   },

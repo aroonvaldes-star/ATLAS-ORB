@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from nova.skills import Skills, separar
+from atlas.skills import Skills, separar
 
 
 def nueva(base: Path, nombre: str, descripcion: str, cuerpo: str = "Paso 1.") -> Path:
@@ -65,38 +65,38 @@ def test_archivos_de_la_skill_sin_salirse(tmp_path):
     assert "No tengo la skill" in s.leer("otra")
 
 
-def test_nova_usa_la_skill_en_el_prompt(config, crear_nova):
+def test_atlas_usa_la_skill_en_el_prompt(config, crear_atlas):
     config["skills_carpetas"] = []
-    nova = crear_nova(["FINAL: Agrega login."])
-    nova.procesar("usa la skill mensaje-commit para mis cambios")
-    sistema = nova.motor.recibidos[0][0]["content"]
+    atlas = crear_atlas(["FINAL: Agrega login."])
+    atlas.procesar("usa la skill mensaje-commit para mis cambios")
+    sistema = atlas.motor.recibidos[0][0]["content"]
     assert "## Mis skills" in sistema and "- revisar-codigo:" in sistema
     assert "## Skill para esta tarea" in sistema and "imperativo" in sistema
-    nova.procesar("hola")
-    assert "## Skill para esta tarea" not in nova.motor.recibidos[1][0]["content"]
+    atlas.procesar("hola")
+    assert "## Skill para esta tarea" not in atlas.motor.recibidos[1][0]["content"]
 
 
-def test_herramienta_usar_skill(config, crear_nova):
+def test_herramienta_usar_skill(config, crear_atlas):
     config["skills_carpetas"] = []
-    nova = crear_nova(['ACCION: {"herramienta": "usar_skill", "args": {"nombre": "explicar-error"}}', "FINAL: Listo."])
-    assert nova.procesar("me salió algo raro") == "Listo."
-    resultado = nova.motor.recibidos[1][-1]["content"]
+    atlas = crear_atlas(['ACCION: {"herramienta": "usar_skill", "args": {"nombre": "explicar-error"}}', "FINAL: Listo."])
+    assert atlas.procesar("me salió algo raro") == "Listo."
+    resultado = atlas.motor.recibidos[1][-1]["content"]
     assert "ver_pantalla" in resultado and '<datos origen="skill explicar-error">' in resultado
 
 
-def test_orden_rapida_lista_skills(config, crear_nova):
+def test_orden_rapida_lista_skills(config, crear_atlas):
     config["skills_carpetas"] = []
-    nova = crear_nova()
-    respuesta = nova.procesar("¿qué skills tienes?")
+    atlas = crear_atlas()
+    respuesta = atlas.procesar("¿qué skills tienes?")
     assert "crear-skill" in respuesta and str(config.rutas.config / "skills") in respuesta
     assert (config.rutas.config / "skills" / "LEEME.txt").is_file()
 
 
-def test_escribir_en_skills_pide_clic(config, crear_nova):
+def test_escribir_en_skills_pide_clic(config, crear_atlas):
     config["skills_carpetas"] = []
-    nova = crear_nova()
+    atlas = crear_atlas()
     destino = Path(__file__).resolve().parent.parent / "skills" / "nueva" / "SKILL.md"
-    r = nova.herramientas.usar("escribir_archivo", {"ruta": str(destino), "contenido": "---\nname: nueva\n---"})
+    r = atlas.herramientas.usar("escribir_archivo", {"ruta": str(destino), "contenido": "---\nname: nueva\n---"})
     assert r.confirmacion and r.confirmacion["solo_clic"] and "carpeta de skills" in r.confirmacion["descripcion"]
     assert not destino.exists()
 
@@ -123,7 +123,7 @@ def _zip_falso(ruta: Path) -> str:
 
 
 def test_bajar_skills_de_anthropic(tmp_path):
-    from nova.skills import bajar_anthropic
+    from atlas.skills import bajar_anthropic
 
     destino = tmp_path / "skills-anthropic"
     (destino / "vieja").mkdir(parents=True)
@@ -144,7 +144,7 @@ def test_catalogo_nombra_las_que_no_caben(tmp_path):
 
 
 def test_orden_bajar_skills():
-    from nova.voz import orden_rapida
+    from atlas.voz import orden_rapida
 
     assert orden_rapida("baja las skills de anthropic").accion == "bajar_skills"
     assert orden_rapida("instala todas las skills de agent skills").accion == "bajar_skills"

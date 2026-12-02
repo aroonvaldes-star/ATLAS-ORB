@@ -2,14 +2,14 @@ import datetime as dt
 
 import pytest
 
-from nova import platica
-from nova.voz import orden_rapida, para_hablar, quitar_activacion
+from atlas import platica
+from atlas.voz import orden_rapida, para_hablar, quitar_activacion
 
 
 @pytest.mark.parametrize("texto,accion", [
-    ("Oye NOVA, mira la pantalla", "pantalla"), ("nova, nueva tarea: llamar a Luis mañana", "tarea"),
+    ("Oye ATLAS, mira la pantalla", "pantalla"), ("atlas, nueva tarea: llamar a Luis mañana", "tarea"),
     ("apunta: comprar SSD", "nota"), ("¿Qué tengo hoy?", "resumen"), ("busca en internet llama.cpp", "buscar_web"),
-    ("¿Cuánto espacio tengo?", "unidades"), ("NOVA, desconéctate", "internet"), ("para", "parar"),
+    ("¿Cuánto espacio tengo?", "unidades"), ("ATLAS, desconéctate", "internet"), ("para", "parar"),
     ("¿Qué sabes de mí?", "yo"), ("olvida lo de futbol", "olvidar"), ("esto no lo recuerdes", "privado"),
     ("confirmar 4821", "confirmar"), ("conecta mi celular", "celular"), ("desconecta mis celulares", "celular"),
 ])
@@ -23,8 +23,9 @@ def test_pasa_al_modelo(texto):
 
 
 def test_quitar_activacion():
-    assert quitar_activacion("Oye NOVA, ¿qué hora es?") == "¿qué hora es?"
+    assert quitar_activacion("Oye ATLAS, ¿qué hora es?") == "¿qué hora es?"
     assert quitar_activacion("novata") == "novata"
+    assert quitar_activacion("atlasia") == "atlasia"
 
 
 def test_para_hablar():

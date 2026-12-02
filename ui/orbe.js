@@ -1,4 +1,4 @@
-// El orbe de NOVA: una red holográfica de nodos y conexiones con anillos
+// El orbe de ATLAS: una red holográfica de nodos y conexiones con anillos
 // orbitales, que flota libre por el escritorio y se aparta del cursor.
 //
 // Estados: reposo (azul tenue), activa (azul brillante), procesando (dorado),
@@ -320,6 +320,15 @@ export class Orbe {
     this.cursor.x = x; this.cursor.y = y;
   }
   anclar(activo, punto = null) { this.anclado = activo; this.ancla = punto; }
+  moverA(x, y) {
+    const m = this.radioPx;
+    this.pos.x = Math.min(innerWidth - m, Math.max(m, x));
+    this.pos.y = Math.min(innerHeight - m, Math.max(m, y));
+    this.vel.x = 0;
+    this.vel.y = 0;
+    this.anclado = true;
+    this.ancla = { x: this.pos.x, y: this.pos.y };
+  }
   // Limita el vuelo a una zona (por ejemplo, junto a la conversación) y ajusta el tamaño.
   limitar(zona = null, escala = 1) { this.zona = zona; this.escalaZona = escala; }
   posicion() { return { x: this.pos.x, y: this.pos.y, r: this.radioPx }; }

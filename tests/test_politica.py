@@ -2,13 +2,13 @@ import sys
 
 import pytest
 
-from nova import politica as p
+from atlas import politica as p
 
 
 @pytest.mark.parametrize("orden", [
     "diskpart", "format E:", "DiskPart.EXE /s x", "bcdedit /set", "manage-bde -unlock D:", "reg add HKCU\\x",
     "powershell -c dir", "cmd /c dir", "schtasks /create", "winget install x", "del /s C:\\x", "rd /s x",
-    "robocopy a b /MIR", "icacls x /grant", "sudo ls", "net user", "wsl", "msiexec /i x.msi", "nova chat",
+    "robocopy a b /MIR", "icacls x /grant", "sudo ls", "net user", "wsl", "msiexec /i x.msi", "atlas chat",
     "C:\\Windows\\System32\\diskpart.exe", "build.bat", "gradlew.bat assembleDebug", "script.ps1", "x.vbs",
     "python -c print(1)", "git status & del x", "echo %PATH%", "dir > salida.txt", "type ^x", "git log | more",
     "copy a.txt C:\\Windows\\a.txt", "type \\\\.\\PhysicalDrive0", "notepad CON", "type a.txt:oculto",

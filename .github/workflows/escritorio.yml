@@ -1,4 +1,4 @@
-# Compila el orbe de escritorio (nova-escritorio.exe) en Windows y lo deja en la rama «escritorio».
+# Compila el orbe de escritorio (atlas-escritorio.exe) en Windows y lo deja en la rama «escritorio».
 # instalar.bat y actualizar.bat lo bajan de ahí con git, así no hace falta Rust en tu PC.
 name: Orbe de escritorio
 
@@ -33,7 +33,7 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir salida
-          cp desktop/src-tauri/target/release/nova-escritorio.exe salida/
+          cp desktop/src-tauri/target/release/atlas-escritorio.exe salida/
           cd salida
           echo "$GITHUB_SHA" > VERSION
           git init -q -b escritorio

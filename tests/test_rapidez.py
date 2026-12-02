@@ -5,9 +5,9 @@ import json
 import struct
 import threading
 
-from nova import motor as motor_mod
-from nova import personalidad
-from nova.motor import MotorLlama, MotorRemoto, capas_del_modelo
+from atlas import motor as motor_mod
+from atlas import personalidad
+from atlas.motor import MotorLlama, MotorRemoto, capas_del_modelo
 
 
 def _gguf(ruta, capas=36):
@@ -60,11 +60,11 @@ def test_sin_nvidia_no_toca_nada(config, monkeypatch):
 
 
 def test_prompt_estable_primero():
-    s = personalidad.prompt_sistema("Soy NOVA.", "Hora 10:31, ventana VS Code", "Se llama Aroon", "- recuerdo")
+    s = personalidad.prompt_sistema("Soy ATLAS.", "Hora 10:31, ventana VS Code", "Se llama Aroon", "- recuerdo")
     assert s.index("## Herramientas") < s.index("## Lo que sé de mi usuario") < s.index("## Recuerdos") < s.index("## Mi estado ahora")
     # Lo que cambia en cada turno no altera el inicio: llama-server reutiliza esa parte.
-    otro = personalidad.prompt_sistema("Soy NOVA.", "Hora 10:32, ventana Edge", "Se llama Aroon", "")
-    assert otro.startswith(personalidad.prompt_sistema("Soy NOVA.", "", "", ""))
+    otro = personalidad.prompt_sistema("Soy ATLAS.", "Hora 10:32, ventana Edge", "Se llama Aroon", "")
+    assert otro.startswith(personalidad.prompt_sistema("Soy ATLAS.", "", "", ""))
 
 
 class _Falso(http.server.BaseHTTPRequestHandler):
@@ -117,17 +117,17 @@ def test_pide_reusar_prompt_y_guarda_los_tiempos(config):
         srv.shutdown()
 
 
-def test_anota_cuanto_tardo_cada_respuesta(crear_nova, config):
-    nova = crear_nova(["FINAL: Listo."])
-    nova.motor.metricas = {"segundos": 1.2, "prompt_n": 900, "prompt_ms": 300.0, "predicted_n": 20, "predicted_per_second": 35.0}
-    nova.procesar("hola")
+def test_anota_cuanto_tardo_cada_respuesta(crear_atlas, config):
+    atlas = crear_atlas(["FINAL: Listo."])
+    atlas.motor.metricas = {"segundos": 1.2, "prompt_n": 900, "prompt_ms": 300.0, "predicted_n": 20, "predicted_per_second": 35.0}
+    atlas.procesar("hola")
     linea = (config.rutas.estado / "tiempos.log").read_text(encoding="utf-8").strip().splitlines()[-1]
     assert "total" in linea and "local: 1.2s" in linea and "leyó 900 tokens" in linea and "a 35/s" in linea
 
 
 def test_lee_config_json_txt_y_avisa_errores(tmp_path, monkeypatch):
-    monkeypatch.setenv("NOVA_HOME", str(tmp_path / "nova"))
-    from nova.config import cargar, rutas
+    monkeypatch.setenv("ATLAS_HOME", str(tmp_path / "atlas"))
+    from atlas.config import cargar, rutas
 
     r = rutas()
     r.crear()
@@ -152,7 +152,7 @@ def test_groq_piensa_poco(config):
 
 
 def test_recorta_para_que_quepa():
-    from nova.motor import _texto, _tokens, recortar
+    from atlas.motor import _texto, _tokens, recortar
 
     sistema = {"role": "system", "content": "S" * 3000}
     viejos = [{"role": "user" if i % 2 == 0 else "assistant", "content": f"plática {i} " + "x" * 3000} for i in range(10)]
@@ -169,7 +169,7 @@ def test_recorta_para_que_quepa():
 
 
 def test_accion_con_ruta_de_windows_sin_duplicar():
-    from nova.nucleo import _leer_accion
+    from atlas.nucleo import _leer_accion
 
     a = _leer_accion(r'{"herramienta": "leer_archivo", "args": {"ruta": "C:\Users\aroon\notas\tarea.txt"}}')
     assert a["args"]["ruta"] == "C:\\Users\\aroon\\notas\\tarea.txt"
@@ -177,9 +177,9 @@ def test_accion_con_ruta_de_windows_sin_duplicar():
     assert b["args"]["ruta"] == "N:\\NOVORA\\a" and b["args"]["contenido"] == "uno\ndos"
 
 
-def test_auditoria_de_cada_llamada(crear_nova, config):
-    nova = crear_nova(['ACCION: {"herramienta": "calcular", "args": {"expresion": "2+2"}}', "FINAL: 4."])
-    nova.procesar("¿cuánto es 2+2?")
+def test_auditoria_de_cada_llamada(crear_atlas, config):
+    atlas = crear_atlas(['ACCION: {"herramienta": "calcular", "args": {"expresion": "2+2"}}', "FINAL: 4."])
+    atlas.procesar("¿cuánto es 2+2?")
     filas = [json.loads(l) for l in (config.rutas.estado / "auditoria.jsonl").read_text(encoding="utf-8").splitlines()]
     assert len(filas) == 2 and filas[0]["motor"] == "local" and "calcular" in filas[0]["accion"]
     assert "2+2" not in filas[1]["accion"]  # la respuesta final no se guarda

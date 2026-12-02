@@ -1,4 +1,4 @@
-"""Contexto de NOVA: conversación que sigue al reabrir, tus carpetas, la pantalla y la vista del motor."""
+"""Contexto de ATLAS: conversación que sigue al reabrir, tus carpetas, la pantalla y la vista del motor."""
 
 import json
 import sys
@@ -9,26 +9,26 @@ import zlib
 
 import pytest
 
-from nova import pantalla
-from nova.herramientas import Resultado
-from nova.motor import MotorLlama, buscar_mmproj, buscar_modelo
-from nova.nucleo import Nova, _consulta, _mensaje_resultado
+from atlas import pantalla
+from atlas.herramientas import Resultado
+from atlas.motor import MotorLlama, buscar_mmproj, buscar_modelo
+from atlas.nucleo import Atlas, _consulta, _mensaje_resultado
 
 
-def test_retoma_la_conversacion_al_reabrir(crear_nova, config, internet_falso):
-    from nova.motor import MotorSimulado
+def test_retoma_la_conversacion_al_reabrir(crear_atlas, config, internet_falso):
+    from atlas.motor import MotorSimulado
 
-    nova = crear_nova(["FINAL: Hola Aroon."])
-    nova.procesar("Hola, soy Aroon")
-    nova.cerrar()
-    nueva = Nova(config, motor=MotorSimulado(["FINAL: Sí, me saludaste."]), memoria=nova.memoria, internet=internet_falso)
+    atlas = crear_atlas(["FINAL: Hola Aroon."])
+    atlas.procesar("Hola, soy Aroon")
+    atlas.cerrar()
+    nueva = Atlas(config, motor=MotorSimulado(["FINAL: Sí, me saludaste."]), memoria=atlas.memoria, internet=internet_falso)
     assert {"role": "user", "content": "Hola, soy Aroon"} in nueva.historial
     nueva.procesar("¿Te acuerdas?")
     assert "Hola, soy Aroon" in json.dumps(nueva.motor.recibidos[0], ensure_ascii=False)
     assert [m["texto"] for m in nueva.conversacion()][:2] == ["Hola, soy Aroon", "Hola Aroon."]
 
 
-def test_conoce_una_carpeta_y_la_usa_como_contexto(crear_nova, tmp_path):
+def test_conoce_una_carpeta_y_la_usa_como_contexto(crear_atlas, tmp_path):
     carpeta = tmp_path / "NOVORA_WORKSPACE"
     (carpeta / "NOVORA-LINK" / "node_modules").mkdir(parents=True)
     (carpeta / "NOVORA-LINK" / "README.md").write_text("NOVORA-LINK enlaza el teléfono con la base de datos Firestore.", encoding="utf-8")
@@ -36,71 +36,74 @@ def test_conoce_una_carpeta_y_la_usa_como_contexto(crear_nova, tmp_path):
     with zipfile.ZipFile(carpeta / "plan.docx", "w") as z:
         z.writestr("word/document.xml", "<w:document><w:p><w:r><w:t>Plan de lanzamiento &amp; fechas</w:t></w:r></w:p></w:document>")
 
-    nova = crear_nova(["FINAL: Usa Firestore."])
-    respuesta = nova.procesar(f"conoce la carpeta {carpeta}")
+    atlas = crear_atlas(["FINAL: Usa Firestore."])
+    respuesta = atlas.procesar(f"conoce la carpeta {carpeta}")
     assert "Voy a conocer" in respuesta
     for _ in range(100):
-        if nova.memoria.estado()["documentos"] >= 2 and not nova.indexando:
+        if atlas.memoria.estado()["documentos"] >= 2 and not atlas.indexando:
             break
         time.sleep(0.05)
-    assert str(carpeta) in nova.carpetas()
-    assert nova.memoria.buscar_archivos("readme novora") == [str(carpeta / "NOVORA-LINK" / "README.md")]
-    assert not nova.memoria.buscar_archivos("basura")  # node_modules no se lee
-    assert "lanzamiento & fechas" in nova.memoria.buscar_documentos("lanzamiento")[0]["texto"]
+    assert str(carpeta) in atlas.carpetas()
+    assert atlas.memoria.buscar_archivos("readme novora") == [str(carpeta / "NOVORA-LINK" / "README.md")]
+    assert not atlas.memoria.buscar_archivos("basura")  # node_modules no se lee
+    assert "lanzamiento & fechas" in atlas.memoria.buscar_documentos("lanzamiento")[0]["texto"]
 
-    nova.procesar("¿qué base de datos usa NOVORA-LINK?")
-    assert "Firestore" in nova.motor.recibidos[-1][0]["content"]  # el archivo llegó como contexto
+    atlas.procesar("¿qué base de datos usa NOVORA-LINK?")
+    assert "Firestore" in atlas.motor.recibidos[-1][0]["content"]  # el archivo llegó como contexto
 
-    assert "ya no reviso" in nova.procesar(f"olvida la carpeta {carpeta}")
-    assert str(carpeta) not in nova.carpetas()
-
-
-def test_no_conoce_carpetas_prohibidas(crear_nova):
-    nova = crear_nova()
-    assert "No puedo leer" in nova.procesar(r"conoce la carpeta C:\Windows\System32\config") or \
-        "No encuentro" in nova.procesar(r"conoce la carpeta C:\Windows\System32\config")
+    assert "ya no reviso" in atlas.procesar(f"olvida la carpeta {carpeta}")
+    assert str(carpeta) not in atlas.carpetas()
 
 
-def test_herramienta_buscar_archivos(crear_nova, tmp_path):
+def test_no_conoce_carpetas_prohibidas(crear_atlas):
+    atlas = crear_atlas()
+    assert "No puedo leer" in atlas.procesar(r"conoce la carpeta C:\Windows\System32\config") or \
+        "No encuentro" in atlas.procesar(r"conoce la carpeta C:\Windows\System32\config")
+
+
+def test_herramienta_buscar_archivos(crear_atlas, tmp_path):
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs" / "presupuesto-2026.csv").write_text("concepto,monto\nservidor,100", encoding="utf-8")
-    nova = crear_nova(['ACCION: {"herramienta": "buscar_archivos", "args": {"nombre": "presupuesto"}}', "FINAL: Está en docs."])
-    nova.memoria.indexar([str(tmp_path / "docs")])
-    nova.procesar("¿dónde dejé el presupuesto?")
-    assert "presupuesto-2026.csv" in nova.motor.recibidos[1][-1]["content"]
+    atlas = crear_atlas(['ACCION: {"herramienta": "buscar_archivos", "args": {"nombre": "presupuesto"}}', "FINAL: Está en docs."])
+    atlas.memoria.indexar([str(tmp_path / "docs")])
+    atlas.procesar("¿dónde dejé el presupuesto?")
+    assert "presupuesto-2026.csv" in atlas.motor.recibidos[1][-1]["content"]
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="en Windows sí puede ver la pantalla")
-def test_mira_mi_pantalla_fuera_de_windows_lo_dice(crear_nova):
-    nova = crear_nova()
-    assert "No pude ver la pantalla" in nova.procesar("mira mi pantalla")
+def test_mira_mi_pantalla_sin_spectacle_lo_dice(crear_atlas, monkeypatch):
+    import shutil
+
+    monkeypatch.setattr(shutil, "which", lambda nombre, *a, **k: None)
+    atlas = crear_atlas()
+    assert "No pude ver la pantalla" in atlas.procesar("mira mi pantalla")
 
 
-def test_mira_mi_pantalla_con_vista_manda_la_imagen(crear_nova, monkeypatch):
+def test_mira_mi_pantalla_con_vista_manda_la_imagen(crear_atlas, monkeypatch):
     captura = pantalla.Captura(b"\x89PNG-falso", 2, 2, pantalla.Ventana("main.rs - NOVORA-LINK - Visual Studio Code", "Code.exe"))
     monkeypatch.setattr(pantalla, "capturar", lambda *a, **k: captura)
-    nova = crear_nova(["FINAL: Estás en main.rs de NOVORA-LINK."])
-    nova.herramientas.vision = True
-    assert nova.procesar("¿qué ves en mi pantalla?") == "Estás en main.rs de NOVORA-LINK."
-    ultimo = nova.motor.recibidos[0][-1]["content"]
+    atlas = crear_atlas(["FINAL: Estás en main.rs de NOVORA-LINK."])
+    atlas.herramientas.vision = True
+    assert atlas.procesar("¿qué ves en mi pantalla?") == "Estás en main.rs de NOVORA-LINK."
+    ultimo = atlas.motor.recibidos[0][-1]["content"]
     assert ultimo[1] == {"type": "image_url", "image_url": {"url": captura.data_url()}}
     assert "Visual Studio Code" in ultimo[0]["text"]
-    assert nova.herramientas.leyo_privado  # lo de tu pantalla no sale a internet sin tu clic
+    assert atlas.herramientas.leyo_privado  # lo de tu pantalla no sale a internet sin tu clic
 
 
-def test_sin_vista_usa_ocr(crear_nova, monkeypatch):
+def test_sin_vista_usa_ocr(crear_atlas, monkeypatch):
     monkeypatch.setattr(pantalla, "capturar", lambda *a, **k: pantalla.Captura(b"x", 1, 1, None))
     monkeypatch.setattr(pantalla, "leer_texto", lambda c: "error CS0103: el nombre 'x' no existe")
-    nova = crear_nova(["FINAL: Te falta declarar x."])
-    nova.procesar("mira mi pantalla")
-    assert "CS0103" in nova.motor.recibidos[0][-1]["content"]
+    atlas = crear_atlas(["FINAL: Te falta declarar x."])
+    atlas.procesar("mira mi pantalla")
+    assert "CS0103" in atlas.motor.recibidos[0][-1]["content"]
 
 
-def test_ventana_activa_entra_al_contexto(crear_nova, monkeypatch):
+def test_ventana_activa_entra_al_contexto(crear_atlas, monkeypatch):
     monkeypatch.setattr(pantalla, "ventana_activa", lambda: pantalla.Ventana("informe.docx - Word", "WINWORD.EXE"))
-    nova = crear_nova(["FINAL: Ok."])
-    nova.procesar("ayúdame con esto")
-    assert "informe.docx - Word (WINWORD.EXE)" in nova.motor.recibidos[0][0]["content"]
+    atlas = crear_atlas(["FINAL: Ok."])
+    atlas.procesar("ayúdame con esto")
+    assert "informe.docx - Word (WINWORD.EXE)" in atlas.motor.recibidos[0][0]["content"]
 
 
 def test_observador_recuerda_ventanas_distintas():
@@ -126,7 +129,7 @@ def test_mensaje_resultado_con_y_sin_imagen():
 
 
 def test_consulta_limpia():
-    assert _consulta("Oye NOVA, busca en internet el precio del dólar hoy") == "el precio del dólar hoy"
+    assert _consulta("Oye ATLAS, busca en internet el precio del dólar hoy") == "el precio del dólar hoy"
     assert _consulta("¿Quién ganó el último mundial?") == "Quién ganó el último mundial"
 
 
@@ -155,7 +158,7 @@ def test_proyector_generico_solo_con_modelo_de_vista(config):
     assert buscar_mmproj(config, m / "Qwen3-4B-Instruct-2507-Q4_K_M.gguf") is None
 
 
-def test_analiza_una_carpeta_y_la_explica(crear_nova, tmp_path):
+def test_analiza_una_carpeta_y_la_explica(crear_atlas, tmp_path):
     proyecto = tmp_path / "NOVORA-LINK"
     (proyecto / "app" / "src").mkdir(parents=True)
     (proyecto / "node_modules").mkdir()
@@ -163,24 +166,24 @@ def test_analiza_una_carpeta_y_la_explica(crear_nova, tmp_path):
     (proyecto / "package.json").write_text('{"name": "novora-link", "dependencies": {"firebase": "^11"}}', encoding="utf-8")
     (proyecto / "app" / "src" / "main.kt").write_text("fun main() {}", encoding="utf-8")
     (proyecto / "node_modules" / "x.js").write_text("basura", encoding="utf-8")
-    nova = crear_nova(["FINAL: Es una app que enlaza el celular con la PC usando Firebase."])
-    assert "Firebase" in nova.procesar(f"analiza la carpeta {proyecto}")
-    visto = nova.motor.recibidos[0][-1]["content"]
+    atlas = crear_atlas(["FINAL: Es una app que enlaza el celular con la PC usando Firebase."])
+    assert "Firebase" in atlas.procesar(f"analiza la carpeta {proyecto}")
+    visto = atlas.motor.recibidos[0][-1]["content"]
     assert "Enlaza el celular" in visto and "novora-link" in visto and "main.kt" in visto
     assert "node_modules" not in visto
-    assert nova.herramientas.leyo_privado
+    assert atlas.herramientas.leyo_privado
 
 
-def test_analizar_carpeta_que_no_existe(crear_nova, tmp_path):
-    nova = crear_nova()
-    assert "No encuentro" in nova.procesar(f"analiza la carpeta {tmp_path / 'no-existe'}")
+def test_analizar_carpeta_que_no_existe(crear_atlas, tmp_path):
+    atlas = crear_atlas()
+    assert "No encuentro" in atlas.procesar(f"analiza la carpeta {tmp_path / 'no-existe'}")
 
 
 def test_onedrive_no_cuenta_como_enlace():
     import os
     from types import SimpleNamespace
 
-    from nova.politica import es_nube
+    from atlas.politica import es_nube
 
     assert es_nube(SimpleNamespace(st_reparse_tag=0x9000701A))
     assert not es_nube(SimpleNamespace(st_reparse_tag=0xA000000C))  # enlace simbólico
@@ -189,24 +192,24 @@ def test_onedrive_no_cuenta_como_enlace():
 
 
 def test_piensalo_bien_usa_el_cerebro_grande(config, internet_falso):
-    from nova.motor import MotorSimulado
+    from atlas.motor import MotorSimulado
 
     local, grande = MotorSimulado(["FINAL: local"]), MotorSimulado(["FINAL: Respuesta pensada a fondo."])
     grande.vision = False
-    nova = Nova(config, motor=local, internet=internet_falso, cerebro=grande)
+    atlas = Atlas(config, motor=local, internet=internet_falso, cerebro=grande)
     try:
-        assert nova.procesar("Piénsalo bien: ¿cómo organizo NOVORA-LINK?") == "Respuesta pensada a fondo."
+        assert atlas.procesar("Piénsalo bien: ¿cómo organizo NOVORA-LINK?") == "Respuesta pensada a fondo."
         assert grande.recibidos and not local.recibidos
         assert grande.recibidos[0][-1]["content"] == "¿cómo organizo NOVORA-LINK?"
-        assert nova.procesar("hola") == "local"  # lo demás sigue en el modelo de la PC
+        assert atlas.procesar("hola") == "local"  # lo demás sigue en el modelo de la PC
         assert "piénsalo bien" in local.recibidos[0][0]["content"]  # sabe que puede sugerirlo
     finally:
-        nova.cerrar()
-        nova.memoria.cerrar()
+        atlas.cerrar()
+        atlas.memoria.cerrar()
 
 
 def test_si_el_cerebro_grande_no_responde_piensa_local(config, internet_falso):
-    from nova.motor import MotorSimulado
+    from atlas.motor import MotorSimulado
 
     class Caido(MotorSimulado):
         modelo = "Qwen3 8B en Oracle"
@@ -214,10 +217,10 @@ def test_si_el_cerebro_grande_no_responde_piensa_local(config, internet_falso):
         def chat(self, *a, **k):
             raise RuntimeError("no responde")
 
-    nova = Nova(config, motor=MotorSimulado(["FINAL: Lo pensé aquí."]), internet=internet_falso, cerebro=Caido())
-    eventos = nova.bus.suscribir()
+    atlas = Atlas(config, motor=MotorSimulado(["FINAL: Lo pensé aquí."]), internet=internet_falso, cerebro=Caido())
+    eventos = atlas.bus.suscribir()
     try:
-        assert nova.procesar("piénsalo bien, ¿qué hago?") == "Lo pensé aquí."
+        assert atlas.procesar("piénsalo bien, ¿qué hago?") == "Lo pensé aquí."
         avisos = []
         while not eventos.empty():
             e = eventos.get()
@@ -225,15 +228,15 @@ def test_si_el_cerebro_grande_no_responde_piensa_local(config, internet_falso):
                 avisos.append(e["texto"])
         assert any("No pude usar el cerebro grande" in a for a in avisos)
     finally:
-        nova.cerrar()
-        nova.memoria.cerrar()
+        atlas.cerrar()
+        atlas.memoria.cerrar()
 
 
 def test_motor_remoto_manda_la_clave(config):
     import http.server
     import threading
 
-    from nova.motor import MotorRemoto
+    from atlas.motor import MotorRemoto
 
     vistos = []
 
@@ -267,16 +270,16 @@ def test_motor_remoto_manda_la_clave(config):
         srv.shutdown()
 
 
-def test_no_se_queda_pegada_en_platicas_viejas(crear_nova, config, internet_falso):
-    from nova.motor import MotorSimulado
+def test_no_se_queda_pegada_en_platicas_viejas(crear_atlas, config, internet_falso):
+    from atlas.motor import MotorSimulado
 
-    nova = crear_nova(["FINAL: ok"])
-    nova.procesar("Estoy peleando con el error de Gradle en NOVORA-LINK")
+    atlas = crear_atlas(["FINAL: ok"])
+    atlas.procesar("Estoy peleando con el error de Gradle en NOVORA-LINK")
     hace_dos_dias = time.time() - 2 * 86400
-    with nova.memoria._cerrojo:
-        nova.memoria._db.execute("UPDATE conversaciones SET fecha=?", (hace_dos_dias,))
-        nova.memoria._db.commit()
-    nueva = Nova(config, motor=MotorSimulado(["FINAL: Hola.", "FINAL: Era de Gradle."]), memoria=nova.memoria, internet=internet_falso)
+    with atlas.memoria._cerrojo:
+        atlas.memoria._db.execute("UPDATE conversaciones SET fecha=?", (hace_dos_dias,))
+        atlas.memoria._db.commit()
+    nueva = Atlas(config, motor=MotorSimulado(["FINAL: Hola.", "FINAL: Era de Gradle."]), memoria=atlas.memoria, internet=internet_falso)
     assert nueva.historial == []  # lo de hace 2 días no entra a la plática
     nueva.procesar("Hola, ¿qué tal el error de Gradle?")
     assert "peleando con el error" not in json.dumps(nueva.motor.recibidos[0], ensure_ascii=False)
@@ -287,7 +290,7 @@ def test_no_se_queda_pegada_en_platicas_viejas(crear_nova, config, internet_fals
 
 
 def test_cerebro_en_la_nube_para_todo(config, internet_falso):
-    from nova.motor import MotorRemoto, MotorSimulado
+    from atlas.motor import MotorRemoto, MotorSimulado
 
     config["cerebro_endpoint"] = "https://inference.generativeai.us-phoenix-1.oci.oraclecloud.com/20231130/actions/v1"
     config["cerebro_api_modelo"] = "openai.gpt-oss-120b"
@@ -297,30 +300,30 @@ def test_cerebro_en_la_nube_para_todo(config, internet_falso):
 
     config["cerebro_auto"] = True
     grande = MotorSimulado(["FINAL: rápido y listo"])
-    nova = Nova(config, motor=MotorSimulado([]), internet=internet_falso, cerebro=grande)
+    atlas = Atlas(config, motor=MotorSimulado([]), internet=internet_falso, cerebro=grande)
     try:
-        assert nova.procesar("revisa este código") == "rápido y listo"
+        assert atlas.procesar("revisa este código") == "rápido y listo"
         internet_falso.activo = False
-        nova.motor.guion.append("FINAL: sin red, local")
-        assert nova.procesar("hola") == "sin red, local"
+        atlas.motor.guion.append("FINAL: sin red, local")
+        assert atlas.procesar("hola") == "sin red, local"
     finally:
-        nova.cerrar()
-        nova.memoria.cerrar()
+        atlas.cerrar()
+        atlas.memoria.cerrar()
 
 
-def test_preguntas_de_tus_archivos_no_se_van_a_internet(crear_nova, internet_falso, tmp_path):
+def test_preguntas_de_tus_archivos_no_se_van_a_internet(crear_atlas, internet_falso, tmp_path):
     proyecto = tmp_path / "NOVORA-LINK"
     proyecto.mkdir()
     (proyecto / "README.md").write_text("# NOVORA-LINK\nEnlaza el celular.", encoding="utf-8")
-    nova = crear_nova(["FINAL: No sé qué hay ahí."])
-    nova.procesar(f"de mi proyecto {proyecto} busca lo último que cambié")
+    atlas = crear_atlas(["FINAL: No sé qué hay ahí."])
+    atlas.procesar(f"de mi proyecto {proyecto} busca lo último que cambié")
     assert internet_falso.busquedas == []  # ni «busca», ni «último», ni «no sé» la mandan a la web
-    enviado = json.dumps(nova.motor.recibidos[0], ensure_ascii=False)
+    enviado = json.dumps(atlas.motor.recibidos[0], ensure_ascii=False)
     assert "analizar_carpeta" in enviado and "NOVORA-LINK" in enviado
-    assert "sus archivos o carpetas" in nova.motor.recibidos[0][0]["content"]
+    assert "sus archivos o carpetas" in atlas.motor.recibidos[0][0]["content"]
 
 
-def test_si_pides_internet_si_busca(crear_nova, internet_falso):
-    nova = crear_nova(["FINAL: Listo."])
-    nova.procesar("busca en internet proyectos de llama.cpp")
+def test_si_pides_internet_si_busca(crear_atlas, internet_falso):
+    atlas = crear_atlas(["FINAL: Listo."])
+    atlas.procesar("busca en internet proyectos de llama.cpp")
     assert internet_falso.busquedas

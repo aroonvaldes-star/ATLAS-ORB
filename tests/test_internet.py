@@ -1,6 +1,6 @@
 import pytest
 
-from nova.internet import URLNoPermitida, _ResultadosDDG, extraer_texto, revisar_url
+from atlas.internet import URLNoPermitida, _ResultadosDDG, extraer_texto, revisar_url
 
 
 @pytest.mark.parametrize("url", [
@@ -41,7 +41,7 @@ def test_resultados_duckduckgo():
 
 
 def test_respaldo_wikipedia():
-    from nova.internet import resultados_wikipedia
+    from atlas.internet import resultados_wikipedia
 
     js = '{"query": {"search": [{"title": "Llama.cpp", "snippet": "Biblioteca <span class=\\"searchmatch\\">llama</span> en C&amp;C++"}]}}'
     r = resultados_wikipedia(js)
@@ -50,7 +50,7 @@ def test_respaldo_wikipedia():
 
 
 def test_buscar_usa_wikipedia_si_ddg_falla(monkeypatch):
-    from nova import internet
+    from atlas import internet
 
     class Cfg(dict):
         __getattr__ = dict.__getitem__
